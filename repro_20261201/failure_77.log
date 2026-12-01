@@ -1,0 +1,5 @@
+{"命中": 293, "候选漏召回(真图不在Top5)": 1, "图号正确但坐标偏移": 1, "定位选错图(真图在Top5但非首位)": 1}
+failures: 3 -> saved: C:\Users\Administrator\Desktop\无人机图像\repro_20261201\failure_report_77.json
+{"query_id": 21, "patch_file": "20260224155924_VIS_0.png", "kind": "候选漏召回(真图不在Top5)", "true_image_id": 10, "true_rank_in_prediction": null, "grounding_image_id": 48, "predicted_bbox": [3165, 2315, 128, 128], "true_bbox": [2192, 1016, 128, 128], "raw_iou": null}
+{"query_id": 130, "patch_file": "20260828160840_ZOOM_4.png", "kind": "图号正确但坐标偏移", "true_image_id": 40, "true_rank_in_prediction": 1, "grounding_image_id": 40, "predicted_bbox": [2240, 2449, 128, 128], "true_bbox": [2269, 1688, 128, 128], "raw_iou": 0.0}
+{"query_id": 198, "patch_file": "20260829104018_ZOOM_1.png", "kind": "定位选错图(真图在Top5但非首位)", "true_image_id": 47, "true_rank_in_prediction": 4, "grounding_image_id": 64, "predicted_bbox": [2718, 627, 128, 128], "true_bbox": [2727, 1111, 128, 128], "raw_iou": null}

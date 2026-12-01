@@ -1,0 +1,8 @@
+[exp] mode=b gallery=556 queries=296 miss_shortlist=25 full_match=True jpeg_quality=85
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Coarse search: 125.4s. Exact match for 0/296 queries
+Refine: 100/547 images

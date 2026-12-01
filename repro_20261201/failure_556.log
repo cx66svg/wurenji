@@ -1,0 +1,12 @@
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Coarse search: 111.4s. Exact match for 266/296 queries
+Total: 148.8s
+{"命中": 293, "候选漏召回(真图不在Top5)": 2, "定位选错图(真图在Top5但非首位)": 1}
+failures: 3 -> saved: C:\Users\Administrator\Desktop\无人机图像\repro_20261201\failure_report_556.json
+{"query_id": 21, "patch_file": "20260224155924_VIS_0.png", "kind": "候选漏召回(真图不在Top5)", "true_image_id": 10, "true_rank_in_prediction": null, "grounding_image_id": 113, "predicted_bbox": [3100, 2505, 128, 128], "true_bbox": [2192, 1016, 128, 128], "raw_iou": null}
+{"query_id": 130, "patch_file": "20260828160840_ZOOM_4.png", "kind": "定位选错图(真图在Top5但非首位)", "true_image_id": 40, "true_rank_in_prediction": 2, "grounding_image_id": 366, "predicted_bbox": [2312, 392, 128, 128], "true_bbox": [2269, 1688, 128, 128], "raw_iou": null}
+{"query_id": 198, "patch_file": "20260829104018_ZOOM_1.png", "kind": "候选漏召回(真图不在Top5)", "true_image_id": 47, "true_rank_in_prediction": null, "grounding_image_id": 364, "predicted_bbox": [2733, 1423, 128, 128], "true_bbox": [2727, 1111, 128, 128], "raw_iou": null}

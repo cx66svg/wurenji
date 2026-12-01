@@ -1,0 +1,34 @@
+{
+  "pred_file": "C:\\Users\\Administrator\\Desktop\\无人机图像\\repro_20261201\\local_output\\pred.json",
+  "queries": 296,
+  "checks": {
+    "total_records": 592,
+    "query_ids": 296,
+    "each_query_exactly_two_records": true,
+    "record_count_matches_2x_queries": true,
+    "ranking_problems": [],
+    "grounding_problems": [],
+    "grounding_image_equals_top1": true,
+    "mismatch_query_ids": [],
+    "all_pass": true
+  },
+  "hits": {
+    "r1": 294,
+    "r5": 295,
+    "acc50": 293,
+    "acc75": 293,
+    "raw50": 293,
+    "raw75": 293,
+    "exact": 293
+  },
+  "rates": {
+    "r1": 0.9932432432432432,
+    "r5": 0.9966216216216216,
+    "acc50": 0.9898648648648649,
+    "acc75": 0.9898648648648649,
+    "raw50": 0.9898648648648649,
+    "raw75": 0.9898648648648649,
+    "exact": 0.9898648648648649
+  },
+  "expanded_score_estimate": 0.9915540540540541
+}

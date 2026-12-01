@@ -1,0 +1,130 @@
+{
+  "case": {
+    "gallery_images": 77,
+    "distractors": false,
+    "jpeg_quality": null,
+    "queries": 296
+  },
+  "summary": {
+    "命中": 293,
+    "候选漏召回(真图不在Top5)": 1,
+    "图号正确但坐标偏移": 1,
+    "定位选错图(真图在Top5但非首位)": 1
+  },
+  "failures": [
+    {
+      "query_id": 21,
+      "patch_file": "20260224155924_VIS_0.png",
+      "kind": "候选漏召回(真图不在Top5)",
+      "true_image_id": 10,
+      "true_image_file": "20260224155924_VIS.JPG",
+      "true_bbox": [
+        2192,
+        1016,
+        128,
+        128
+      ],
+      "true_rank_in_prediction": null,
+      "predicted_ranking_top5": [
+        48,
+        40,
+        22,
+        2,
+        41
+      ],
+      "predicted_ranking_top5_files": [
+        "20260829104026_ZOOM.JPG",
+        "20260828160840_ZOOM.JPG",
+        "20260415113058_ZOOM.JPG",
+        "20260115181240_VIS.JPG",
+        "20260829103850_ZOOM.JPG"
+      ],
+      "grounding_image_id": 48,
+      "grounding_image_file": "20260829104026_ZOOM.JPG",
+      "grounding_score": 0.6828568577766418,
+      "predicted_bbox": [
+        3165,
+        2315,
+        128,
+        128
+      ],
+      "raw_iou": null
+    },
+    {
+      "query_id": 130,
+      "patch_file": "20260828160840_ZOOM_4.png",
+      "kind": "图号正确但坐标偏移",
+      "true_image_id": 40,
+      "true_image_file": "20260828160840_ZOOM.JPG",
+      "true_bbox": [
+        2269,
+        1688,
+        128,
+        128
+      ],
+      "true_rank_in_prediction": 1,
+      "predicted_ranking_top5": [
+        40,
+        2,
+        52,
+        5,
+        22
+      ],
+      "predicted_ranking_top5_files": [
+        "20260828160840_ZOOM.JPG",
+        "20260115181240_VIS.JPG",
+        "20260829153320_ZOOM.JPEG",
+        "20260128160204_ZOOM.JPG",
+        "20260415113058_ZOOM.JPG"
+      ],
+      "grounding_image_id": 40,
+      "grounding_image_file": "20260828160840_ZOOM.JPG",
+      "grounding_score": 0.7456740140914917,
+      "predicted_bbox": [
+        2240,
+        2449,
+        128,
+        128
+      ],
+      "raw_iou": 0.0
+    },
+    {
+      "query_id": 198,
+      "patch_file": "20260829104018_ZOOM_1.png",
+      "kind": "定位选错图(真图在Top5但非首位)",
+      "true_image_id": 47,
+      "true_image_file": "20260829104018_ZOOM.JPG",
+      "true_bbox": [
+        2727,
+        1111,
+        128,
+        128
+      ],
+      "true_rank_in_prediction": 4,
+      "predicted_ranking_top5": [
+        64,
+        48,
+        2,
+        47,
+        34
+      ],
+      "predicted_ranking_top5_files": [
+        "20260901102528_ZOOM.JPEG",
+        "20260829104026_ZOOM.JPG",
+        "20260115181240_VIS.JPG",
+        "20260829104018_ZOOM.JPG",
+        "20260821104054_VIS.JPG"
+      ],
+      "grounding_image_id": 64,
+      "grounding_image_file": "20260901102528_ZOOM.JPEG",
+      "grounding_score": 0.6237152218818665,
+      "predicted_bbox": [
+        2718,
+        627,
+        128,
+        128
+      ],
+      "raw_iou": null
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[exp] mode=b gallery=556 queries=296 miss_shortlist=25 full_match=True jpeg_quality=None
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Coarse search: 124.2s. Exact match for 266/296 queries
+Refine: 100/529 images
+Refine: 200/529 images
+Refine: 300/529 images
+Refine: 400/529 images
+Refine: 500/529 images
+Refinement: 191.6s (full-match 750 pairs, 149.8s)
+Total: 316.1s
+{
+ "gallery": 556,
+ "queries": 296,
+ "r1": 294,
+ "r5": 294,
+ "acc50": 294,
+ "acc75": 294,
+ "exact": 294,
+ "score": 0.9932432432432432,
+ "predict_seconds": 316.13,
+ "wall_seconds": 316.15
+}
+[saved] C:\Users\Administrator\Desktop\无人机图像\repro_20261201\exp_round2/expb_{pred,metrics,diag}.json

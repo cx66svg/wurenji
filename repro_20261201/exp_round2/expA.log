@@ -1,0 +1,22 @@
+[exp] mode=a gallery=556 queries=296 miss_shortlist=25 full_match=False jpeg_quality=None
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Coarse search: 121.5s. Exact match for 266/296 queries
+Refine: 100/529 images
+Refine: 200/529 images
+Refine: 300/529 images
+Refine: 400/529 images
+Refine: 500/529 images
+Refinement: 43.6s (full-match 0 pairs, 0.0s)
+Total: 165.4s
+Traceback (most recent call last):
+  File "C:\Users\Administrator\Desktop\无人机图像\repro_20261201\exp_round2\exp_candidates_fullmatch.py", line 249, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\Administrator\Desktop\无人机图像\repro_20261201\exp_round2\exp_candidates_fullmatch.py", line 242, in main
+    print(json.dumps({k: report[k] for k in
+                         ~~~~~~^^^
+KeyError: 'r1'

@@ -1,0 +1,26 @@
+[exp3] gallery=556 queries=296 anchor_max_count=64 shortlist=12 miss_shortlist=25 full_match=True jpeg=None
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Gallery scan: 117.8s (decode 38.8s, anchors 2.0s, coarse 77.1s). Exact match for 293/296 queries
+Refinement: 49.8s (full-match 75 pairs, 13.5s)
+Total: 167.9s
+{
+ "gallery": 556,
+ "queries": 296,
+ "anchor_hit": 293,
+ "miss": 3,
+ "r1": 296,
+ "r5": 296,
+ "acc50": 296,
+ "acc75": 296,
+ "exact": 296,
+ "score": 1.0,
+ "n_errors": 0,
+ "full_match_pairs": 75,
+ "predict_seconds": 167.93,
+ "wall_seconds": 167.97
+}
+[saved] C:\Users\Administrator\Desktop\无人机图像\repro_20261201\exp_round3/exp3_{pred,metrics,diag}.json

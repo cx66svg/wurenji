@@ -1,0 +1,23 @@
+{
+  "recorded_at": "2026-12-01T16:40+08:00",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "cores": 16,
+    "threads": 24,
+    "ram_gb": 15.6,
+    "os": "Windows 11 专业版 build 26200",
+    "gpu_used": "无(全程 CPU)"
+  },
+  "environment": {
+    "python": "3.13.14",
+    "venv": "C:\\Users\\Administrator\\Desktop\\无人机图像\\.venv",
+    "numpy": "2.3.5",
+    "opencv_python_headless": "4.13.0.92",
+    "note": "requirements.txt 钉死版本逐项一致;README 写 Python 3.12,实际用 3.13.14,两个依赖包均提供 cp313 轮子,未触发源码编译"
+  },
+  "code_state": {
+    "run.py": "未改动",
+    "validate.py": "未改动",
+    "match_algorithm_changed": false
+  }
+}

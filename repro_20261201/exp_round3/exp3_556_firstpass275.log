@@ -1,0 +1,27 @@
+[exp3] gallery=556 queries=296 anchor_max_count=64 shortlist=12 miss_shortlist=25 full_match=True jpeg=None
+Coarse: 100/556 images
+Coarse: 200/556 images
+Coarse: 300/556 images
+Coarse: 400/556 images
+Coarse: 500/556 images
+Gallery scan: 116.0s (decode 38.7s, anchors 1.8s, coarse 75.5s). Exact match for 275/296 queries
+Refinement: 143.8s (full-match 525 pairs, 102.6s)
+Total: 260.1s
+{
+ "gallery": 556,
+ "queries": 296,
+ "anchor_hit": 275,
+ "miss": 21,
+ "r1": 295,
+ "r5": 295,
+ "acc50": 295,
+ "acc75": 295,
+ "exact": 295,
+ "score": 0.9966216216216216,
+ "n_errors": 1,
+ "full_match_pairs": 525,
+ "predict_seconds": 260.08,
+ "wall_seconds": 260.11
+}
+errors: [{"query_id": 198, "patch": "20260829104018_ZOOM_1.png", "kind": "source_image_wrong", "anchor_hit": false, "true_image_id": 47, "true_coarse_rank_in_gallery": 51}]
+[saved] C:\Users\Administrator\Desktop\无人机图像\repro_20261201\exp_round3/exp3_{pred,metrics,diag}.json

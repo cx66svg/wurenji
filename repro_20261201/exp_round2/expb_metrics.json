@@ -1,0 +1,35 @@
+{
+  "mode": "b",
+  "miss_shortlist": 25,
+  "full_match": true,
+  "jpeg_quality": null,
+  "gallery_images": 556,
+  "wall_seconds": 316.15,
+  "timing": {
+    "coarse_seconds": 124.18,
+    "refine_seconds": 191.55,
+    "full_match_seconds": 149.84,
+    "full_match_pairs": 750,
+    "total_seconds": 316.13
+  },
+  "queries": 296,
+  "hits": {
+    "r1": 294,
+    "r5": 294,
+    "acc50": 294,
+    "acc75": 294,
+    "raw50": 294,
+    "raw75": 294,
+    "exact": 294
+  },
+  "rates": {
+    "r1": 0.9932432432432432,
+    "r5": 0.9932432432432432,
+    "acc50": 0.9932432432432432,
+    "acc75": 0.9932432432432432,
+    "raw50": 0.9932432432432432,
+    "raw75": 0.9932432432432432,
+    "exact": 0.9932432432432432
+  },
+  "expanded_score_estimate": 0.9932432432432432
+}

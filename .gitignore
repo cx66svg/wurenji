@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+
+# 原始数据与派生的本地输入/输出（体积大，不入库）
+*.zip
+repro_20261201/local_input/
+repro_20261201/local_output/
+repro_20261201/docker_verify/offline_out/
+repro_20261201/docker_verify/readonly_out/
+synthetic_input/
+synthetic_out/
+
+# 镜像导出物
+*.tar
+*.tar.gz

@@ -1,0 +1,34 @@
+{
+  "pred_file": "C:\\Users\\Administrator\\Desktop\\无人机图像\\repro_20261201\\exp_round3\\cli_default_77\\pred.json",
+  "queries": 296,
+  "checks": {
+    "total_records": 592,
+    "query_ids": 296,
+    "each_query_exactly_two_records": true,
+    "record_count_matches_2x_queries": true,
+    "ranking_problems": [],
+    "grounding_problems": [],
+    "grounding_image_equals_top1": true,
+    "mismatch_query_ids": [],
+    "all_pass": true
+  },
+  "hits": {
+    "r1": 296,
+    "r5": 296,
+    "acc50": 296,
+    "acc75": 296,
+    "raw50": 296,
+    "raw75": 296,
+    "exact": 296
+  },
+  "rates": {
+    "r1": 1.0,
+    "r5": 1.0,
+    "acc50": 1.0,
+    "acc75": 1.0,
+    "raw50": 1.0,
+    "raw75": 1.0,
+    "exact": 1.0
+  },
+  "expanded_score_estimate": 1.0
+}

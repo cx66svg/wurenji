@@ -1,0 +1,43 @@
+{
+  "anchor_max_count": 64,
+  "shortlist": 12,
+  "miss_shortlist": 25,
+  "full_match_fallback": true,
+  "jpeg_quality": null,
+  "gallery_images": 556,
+  "wall_seconds": 167.97,
+  "timing": {
+    "decode_seconds": 38.77,
+    "anchor_seconds": 1.99,
+    "coarse_seconds": 77.06,
+    "scan_seconds": 117.83,
+    "refine_seconds": 49.76,
+    "full_match_seconds": 13.48,
+    "full_match_pairs": 75,
+    "total_seconds": 167.93
+  },
+  "anchor": {
+    "n_anchor_hit": 293,
+    "n_miss": 3
+  },
+  "queries": 296,
+  "hits": {
+    "r1": 296,
+    "r5": 296,
+    "acc50": 296,
+    "acc75": 296,
+    "raw50": 296,
+    "raw75": 296,
+    "exact": 296
+  },
+  "rates": {
+    "r1": 1.0,
+    "r5": 1.0,
+    "acc50": 1.0,
+    "acc75": 1.0,
+    "raw50": 1.0,
+    "raw75": 1.0,
+    "exact": 1.0
+  },
+  "expanded_score_estimate": 1.0
+}
