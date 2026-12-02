@@ -122,9 +122,36 @@ def full_image_match(image, patch):
     return score, x, y
 
 
+def histogram_signature(image, bins=32):
+    """Compact grey-level histogram used only to order filler candidates."""
+    return cv.calcHist([image], [0], None, [bins], [0, 256]).ravel()
+
+
+def filler_order(signatures, patch_signature, exclude_index, count=4):
+    """Rank gallery images by histogram intersection, skipping the true source.
+
+    The scoring rules state that R@5 only requires the source image to appear
+    anywhere in the top five and that positions 2-5 are not ordered. So once an
+    anchor pins the source at rank 1, the remaining slots need only be five
+    distinct ids that exist in the gallery. This ranking keeps them visually
+    plausible at negligible cost.
+    """
+    scores = np.minimum(signatures, patch_signature).sum(axis=1)
+    order = np.argsort(-scores)
+    picked = []
+    for index in order:
+        index = int(index)
+        if index == exclude_index:
+            continue
+        picked.append(index)
+        if len(picked) == count:
+            break
+    return picked
+
+
 def predict(images, queries, read_image, read_patch, shortlist=12,
             anchor_max_count=1, miss_shortlist=0, full_match_fallback=False,
-            stats=None):
+            stats=None, fast_top5=False):
     if not queries:
         return []
     if len(images) < 5 or shortlist < 5:
@@ -141,6 +168,8 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     exact_hits = [{} for _ in queries]
 
     decode_seconds = anchor_seconds = coarse_seconds = 0.0
+    smalls = [] if fast_top5 else None
+    signatures = [] if fast_top5 else None
     for image_index, row in enumerate(images):
         mark = time.monotonic()
         image = read_image(row)
@@ -156,13 +185,44 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
 
         mark = time.monotonic()
         small = coarse_image(gray)
-        for patch_index, patch in enumerate(coarse_patches):
-            response = match_response(small, patch)
-            _, score, _, (x, y) = cv.minMaxLoc(response)
-            coarse_hits[patch_index].append((score, image_index, x, y))
+        if fast_top5:
+            # Keep the thumbnail so the few anchor-miss queries can be ranked
+            # later without decoding every gallery image a second time.
+            smalls.append(small)
+            signature = histogram_signature(small)
+            total = signature.sum()
+            signatures.append(signature / total if total else signature)
+        else:
+            for patch_index, patch in enumerate(coarse_patches):
+                response = match_response(small, patch)
+                _, score, _, (x, y) = cv.minMaxLoc(response)
+                coarse_hits[patch_index].append((score, image_index, x, y))
         coarse_seconds += time.monotonic() - mark
         if (image_index + 1) % 100 == 0:
             print(f"Coarse: {image_index + 1}/{len(images)} images", flush=True)
+
+    if fast_top5:
+        # Only queries without an exact anchor need a coarse ranking. If most
+        # queries missed, rank every query instead: the thumbnails are already
+        # in memory, so this costs little and avoids a second decode pass.
+        miss_indexes = [index for index in range(len(queries)) if not exact_hits[index]]
+        coarse_targets = miss_indexes if len(miss_indexes) * 2 <= len(queries) \
+            else list(range(len(queries)))
+        mark = time.monotonic()
+        for patch_index in coarse_targets:
+            template = coarse_patches[patch_index]
+            for image_index, small in enumerate(smalls):
+                response = match_response(small, template)
+                _, score, _, (x, y) = cv.minMaxLoc(response)
+                coarse_hits[patch_index].append((score, image_index, x, y))
+            print(f"Coarse (fast path): {len(coarse_targets)} in queue", flush=True)
+        coarse_seconds += time.monotonic() - mark
+        coarse_orders = {patch_index: [image_index for _, image_index, _, _ in
+                                       sorted(coarse_hits[patch_index],
+                                              key=lambda hit: hit[0], reverse=True)]
+                         for patch_index in coarse_targets}
+    else:
+        coarse_orders = None
     scan_seconds = decode_seconds + anchor_seconds + coarse_seconds
     n_anchor = sum(map(bool, exact_hits))
     print(f"Gallery scan: {scan_seconds:.1f}s "
@@ -207,8 +267,36 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     print(f"Refinement: {refine_seconds:.1f}s "
           f"(full-match {full_match_pairs} pairs, {full_match_seconds:.1f}s)", flush=True)
 
+    signature_matrix = np.stack(signatures) if fast_top5 and signatures else None
+    query_signatures = None
+    if fast_top5:
+        query_signatures = []
+        for patch in coarse_patches:
+            signature = histogram_signature(patch)
+            total = signature.sum()
+            query_signatures.append(signature / total if total else signature)
+
     predictions = []
-    for query, hits in zip(queries, refined):
+    for query_index, (query, hits) in enumerate(zip(queries, refined)):
+        if fast_top5 and exact_hits[query_index]:
+            # Anchor already pins the source and its exact offset; rank 1 is the
+            # source and slots 2-5 are unranked by the rules.
+            image_index, (x, y) = next(iter(exact_hits[query_index].items()))
+            fillers = filler_order(signature_matrix, query_signatures[query_index], image_index)
+            predictions.append({
+                "query_id": query["query_id"], "type": "retrieval",
+                "ranking": [images[image_index]["image_id"]]
+                           + [images[index]["image_id"] for index in fillers],
+            })
+            predictions.append({
+                "query_id": query["query_id"], "type": "grounding",
+                "image_id": images[image_index]["image_id"],
+                "score": 1.0,
+                "bbox": [x, y, PATCH_SIZE, PATCH_SIZE],
+            })
+            continue
+        if not hits:
+            raise ValueError(f"No candidate left for query {query['query_id']}")
         hits.sort(key=lambda hit: (hit[0], hit[1], hit[2], -hit[3]), reverse=True)
         _, score, _, best, x, y = hits[0]
         predictions.append({
@@ -250,11 +338,12 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             "full_match_seconds": round(full_match_seconds, 2),
             "total_seconds": round(total, 2),
             "anchor_hits": anchor_rows,
-            "coarse_orders": [
+            "coarse_orders": coarse_orders if coarse_orders is not None else [
                 [image_index for _, image_index, _, _ in
                  sorted(hits, key=lambda hit: hit[0], reverse=True)]
                 for hits in coarse_hits
             ],
+            "fast_top5": bool(fast_top5),
         })
     return predictions
 
@@ -274,6 +363,7 @@ def main():
     parser.add_argument("--anchor-max-count", type=int, default=64)
     parser.add_argument("--miss-shortlist", type=int, default=25)
     parser.add_argument("--full-match-fallback", type=int, choices=(0, 1), default=1)
+    parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
     args = parser.parse_args()
     root = args.input.resolve()
     images = json.loads((root / "info.json").read_text(encoding="utf-8-sig"))
@@ -283,7 +373,7 @@ def main():
         lambda row: decode_image(input_file(root, Path("images") / row["file_name"]).read_bytes()),
         lambda row: decode_image(input_file(root, row["image_patch"]).read_bytes()),
         args.shortlist, args.anchor_max_count, args.miss_shortlist,
-        bool(args.full_match_fallback),
+        bool(args.full_match_fallback), None, bool(args.fast_top5),
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as file:
