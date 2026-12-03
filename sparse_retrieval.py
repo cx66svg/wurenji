@@ -166,7 +166,9 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
         diagnostics.update(sift_gallery_count=scanned, sift_first_choices=confident, sift_seconds=elapsed)
         diagnostics["sift_candidates"] = [
             {"query_id": queries[index]["query_id"],
-             "image_ids": [images[-hit[3]]["image_id"] for hit in hits[:8]]}
+             "image_ids": [images[-hit[3]]["image_id"] for hit in hits[:8]],
+             "locations": [[images[-image_index]["image_id"], x, y, count]
+                           for count, _, _, image_index, x, y in hits[:8]]}
             for index, hits in zip(active, candidates)
         ]
     return predictions

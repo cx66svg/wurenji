@@ -34,12 +34,15 @@ def clamp_origin(x, y, width, height):
 
 
 class DinoRetriever:
-    def __init__(self, directory, device):
+    def __init__(self, directory, device, max_side=1008, candidates=CANDIDATES, half=False):
         from transformers import Dinov2Model
 
         self.device = device
+        self.max_side = max_side
+        self.candidates = candidates
+        self.dtype = torch.float16 if half else torch.float32
         self.encoder = Dinov2Model.from_pretrained(
-            directory, local_files_only=True, use_safetensors=True,
+            directory, local_files_only=True, use_safetensors=True, dtype=self.dtype,
         ).eval().to(device)
         self.patch_size = self.encoder.config.patch_size
         self.tile = 24 * self.patch_size
@@ -50,7 +53,8 @@ class DinoRetriever:
     def tokens(self, images):
         batch = np.stack([cv.cvtColor(image, cv.COLOR_BGR2RGB) for image in images])
         pixels = torch.from_numpy(batch).to(self.device).permute(0, 3, 1, 2).float() / 255
-        values = self.encoder(pixel_values=(pixels - self.mean) / self.std).last_hidden_state
+        normalized = ((pixels - self.mean) / self.std).to(self.dtype)
+        values = self.encoder(pixel_values=normalized).last_hidden_state
         height, width = pixels.shape[-2:]
         grid = values[:, 1:].transpose(1, 2).reshape(
             len(batch), -1, height // self.patch_size, width // self.patch_size,
@@ -76,7 +80,7 @@ class DinoRetriever:
 
     def match_image(self, image, descriptors, deadline):
         height, width = image.shape[:2]
-        scale = min(0.5, 1008 / max(width, height))
+        scale = min(0.5, self.max_side / max(width, height))
         sw, sh = max(1, round(width * scale)), max(1, round(height * scale))
         scaled = cv.resize(image, (sw, sh), interpolation=cv.INTER_AREA)
         extra_h = max(self.tile - sh, -sh % self.patch_size)
@@ -112,7 +116,7 @@ class DinoRetriever:
         return scores, centers - PATCH_SIZE / 2
 
     @torch.inference_mode()
-    def retrieve(self, images, patches, read_image, deadline):
+    def retrieve(self, images, patches, read_image, deadline, diagnostics=None):
         descriptors = self.query_features(patches)
         heaps = [[] for _ in patches]
         processed = 0
@@ -132,7 +136,7 @@ class DinoRetriever:
                     continue
                 x, y = clamp_origin(x, y, width, height)
                 entry = (float(score), -image_index, x, y)
-                if len(heap) < CANDIDATES:
+                if len(heap) < self.candidates:
                     heapq.heappush(heap, entry)
                 else:
                     heapq.heappushpop(heap, entry)
@@ -140,6 +144,8 @@ class DinoRetriever:
             if processed % 50 == 0:
                 print(f"DINOv2 gallery: {processed}/{len(images)}", flush=True)
         print(f"DINOv2 encoded {processed}/{len(images)} gallery images", flush=True)
+        if diagnostics is not None:
+            diagnostics["encoded_gallery_images"] = processed
         return [[(-index, x, y) for _, index, x, y in sorted(heap, reverse=True)] for heap in heaps]
 
 

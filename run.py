@@ -661,7 +661,9 @@ def main():
         diagnostics["baseline_candidates"] = [
             {"query_id": row["query_id"],
              "exact": [images[index]["image_id"] for index in exact],
-             "image_ids": [images[index]["image_id"] for index in seeds]}
+             "image_ids": [images[index]["image_id"] for index in seeds],
+             "locations": [[images[index]["image_id"], x, y]
+                           for index, (x, y) in seeds.items()]}
             for row, (exact, seeds) in zip(queries, model_hints)
         ]
         args.diagnostics.parent.mkdir(parents=True, exist_ok=True)
