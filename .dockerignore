@@ -2,3 +2,9 @@
 !Dockerfile
 !requirements.txt
 !run.py
+!Dockerfile.gpu
+!visual_retrieval.py
+!sparse_retrieval.py
+!tools/
+tools/*
+!tools/prepare_model_assets.py

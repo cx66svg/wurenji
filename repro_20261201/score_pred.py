@@ -92,14 +92,15 @@ def main():
         if not isinstance(score, (int, float)) or not math.isfinite(score):
             grounding_problems.append({"query_id": query_id, "reason": f"score not finite: {score}"})
         bbox = grounding.get("bbox")
-        width, height = size_of[answer["image_id"]]
+        width, height = size_of.get(image_id, (None, None))
         if (not isinstance(bbox, list) or len(bbox) != 4
                 or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in bbox)):
             grounding_problems.append({"query_id": query_id, "reason": f"bbox invalid: {bbox}"})
         else:
             if not (bbox[2] == 128 and bbox[3] == 128):
                 grounding_problems.append({"query_id": query_id, "reason": f"bbox size != 128: {bbox[2:]}"})
-            if not (0 <= bbox[0] <= width - 128 and 0 <= bbox[1] <= height - 128):
+            if width is not None and height is not None and not (
+                    0 <= bbox[0] <= width - 128 and 0 <= bbox[1] <= height - 128):
                 grounding_problems.append({"query_id": query_id, "reason": f"bbox outside image: {bbox}"})
         if ranking and grounding.get("image_id") != ranking[0]:
             mismatch_ids.append(query_id)

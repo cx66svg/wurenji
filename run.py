@@ -7,6 +7,7 @@
 
 import argparse
 import json
+import os
 import time
 import traceback
 from pathlib import Path
@@ -161,7 +162,8 @@ def filler_order(signatures, patch_signature, exclude_index, count=4):
 
 def predict(images, queries, read_image, read_patch, shortlist=12,
             anchor_max_count=1, miss_shortlist=0, full_match_fallback=False,
-            stats=None, fast_top5=False, budget_seconds=None, wide_search=False):
+            stats=None, fast_top5=False, budget_seconds=None, wide_search=False,
+            model_hints=None):
     """Run retrieval and grounding.
 
     budget_seconds bounds the whole call. When it runs out the remaining queries
@@ -197,6 +199,9 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     smalls = [] if fast_top5 else None
     signatures = [] if fast_top5 else None
     for image_index, row in enumerate(images):
+        if deadline is not None and time.monotonic() > deadline:
+            print(f"Gallery scan hit the budget after {image_index} images", flush=True)
+            break
         if anchor_deadline is not None and time.monotonic() > anchor_deadline and not anchors_off:
             anchors_off = True
             keys = keys[:0]
@@ -315,6 +320,8 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             print(f"Skip unreadable gallery image during refinement: {error}", flush=True)
             continue
         for patch_index, coarse_score, x, y, use_full in candidates:
+            if deadline is not None and time.monotonic() > deadline:
+                break
             patch = patches[patch_index]
             score, px, py = precise_match(image, patch, x * COARSE_SCALE, y * COARSE_SCALE)
             if wide_search and score < 0.5:
@@ -354,15 +361,23 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     predictions = []
     n_fallback = 0
     for query_index, (query, hits) in enumerate(zip(queries, refined)):
+        exact = exact_hits[query_index]
+        coarse = coarse_hits[query_index]
+        if model_hints is not None:
+            seeds = {index: (x * COARSE_SCALE, y * COARSE_SCALE)
+                     for _, index, x, y in coarse[:miss_limit]}
+            for _, _, _, index, x, y in hits:
+                seeds[index] = (x, y)
+            model_hints.append((exact, seeds))
         if fast_top5 and exact_hits[query_index]:
             # Anchor already pins the source and its exact offset; rank 1 is the
             # source and slots 2-5 are unranked by the rules.
-            image_index, (x, y) = next(iter(exact_hits[query_index].items()))
+            image_index, (x, y) = next(iter(exact.items()))
             fillers = filler_order(signature_matrix, query_signatures[query_index], image_index)
+            ranking = list(dict.fromkeys([*exact, *fillers, *range(5)]))[:5]
             predictions.append({
                 "query_id": query["query_id"], "type": "retrieval",
-                "ranking": [images[image_index]["image_id"]]
-                           + [images[index]["image_id"] for index in fillers],
+                "ranking": [images[index]["image_id"] for index in ranking],
             })
             predictions.append({
                 "query_id": query["query_id"], "type": "grounding",
@@ -371,6 +386,9 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
                 "bbox": [x, y, PATCH_SIZE, PATCH_SIZE],
             })
             continue
+        if not hits and coarse:
+            hits = [(False, score, score, index, x * COARSE_SCALE, y * COARSE_SCALE)
+                    for score, index, x, y in coarse[:5]]
         if not hits:
             # Deadline or a truncated coarse stage left this query without a
             # candidate. Emit a syntactically valid answer rather than failing.
@@ -388,9 +406,11 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             continue
         hits.sort(key=lambda hit: (hit[0], hit[1], hit[2], -hit[3]), reverse=True)
         _, score, _, best, x, y = hits[0]
+        ranking = list(dict.fromkeys([*(hit[3] for hit in hits),
+                                      *(hit[1] for hit in coarse), *range(5)]))[:5]
         predictions.append({
             "query_id": query["query_id"], "type": "retrieval",
-            "ranking": [images[hit[3]]["image_id"] for hit in hits[:5]],
+            "ranking": [images[index]["image_id"] for index in ranking],
         })
         predictions.append({
             "query_id": query["query_id"], "type": "grounding",
@@ -500,8 +520,7 @@ def load_images(root, info):
         rows.append({
             "image_id": row.get("image_id", index),
             "file_name": name,
-            "path": input_file(root, Path("images") / name) if not Path(name).is_absolute()
-                    else Path(name),
+            "path": dataset_image_path(root, name, "images"),
         })
     return rows
 
@@ -513,9 +532,19 @@ def load_queries(root, queries):
         rows.append({
             "query_id": row.get("query_id", index),
             "image_patch": patch,
-            "path": input_file(root, patch) if not Path(patch).is_absolute() else Path(patch),
+            "path": dataset_image_path(root, patch, "patches"),
         })
     return rows
+
+
+def dataset_image_path(root, name, directory):
+    path = Path(name.replace("\\", "/"))
+    if path.is_absolute():
+        return path
+    if path.parts[:1] == (directory,):
+        return input_file(root, path)
+    nested = input_file(root, Path(directory) / path)
+    return nested if nested.is_file() else input_file(root, path)
 
 
 def fallback_predictions(images, queries):
@@ -551,6 +580,13 @@ def main():
     parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
     parser.add_argument("--wide-search", type=int, choices=(0, 1), default=1)
     parser.add_argument("--budget-seconds", type=float, default=2700.0)
+    parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1),
+                        default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"))
+    parser.add_argument("--model-dir", type=Path, default=os.environ.get("QIYUAN_MODEL_DIR"))
+    parser.add_argument("--model-profile", choices=("dino", "dino-sift", "loftr", "both"),
+                        default=os.environ.get("QIYUAN_MODEL_PROFILE", "dino-sift"))
+    parser.add_argument("--model-device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    parser.add_argument("--diagnostics", type=Path)
     args, _ = parser.parse_known_args()
 
     root = args.input or (args.paths[0] if args.paths else Path("/input_path"))
@@ -560,6 +596,10 @@ def main():
 
     images = []
     queries = []
+    start = time.monotonic()
+    model_hints = [] if args.sparse_retrieval or args.model_dir or args.diagnostics else None
+    diagnostics = {} if args.diagnostics else None
+    unreadable_queries = set()
     try:
         info = as_list(read_json(root, ["info.json", "image_info.json", "images.json"]), "info")
         query_rows = as_list(read_json(root, ["queries.json", "query.json", "queries_info.json"]),
@@ -575,20 +615,57 @@ def main():
             try:
                 return decode_image(row["path"].read_bytes())
             except Exception as error:
+                unreadable_queries.add(row["query_id"])
                 print(f"Skip unreadable patch {row['image_patch']}: {error}", flush=True)
                 return np.zeros((PATCH_SIZE, PATCH_SIZE, 3), np.uint8)
 
+        baseline_budget = args.budget_seconds
+        if (args.sparse_retrieval or args.model_dir) and baseline_budget > 0:
+            baseline_budget = min(baseline_budget, 1050.0)
         predictions = predict(
             images, queries, read_gallery, read_patch,
             args.shortlist, args.anchor_max_count, args.miss_shortlist,
             bool(args.full_match_fallback), None, bool(args.fast_top5),
-            args.budget_seconds, bool(args.wide_search),
+            baseline_budget, bool(args.wide_search), model_hints,
         )
     except Exception:
         traceback.print_exc()
         print("Falling back to a minimal valid prediction file", flush=True)
         predictions = fallback_predictions(images, queries)
     write_predictions(output, predictions)
+    deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
+    if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
+        try:
+            from sparse_retrieval import retrieve_sparse
+
+            predictions = retrieve_sparse(images, queries, read_gallery, read_patch, predictions,
+                                          model_hints, deadline, diagnostics)
+            write_predictions(output, predictions)
+        except Exception:
+            traceback.print_exc()
+            print("RootSIFT pass failed; baseline predictions are available", flush=True)
+    if args.model_dir and model_hints and len(model_hints) == len(queries):
+        try:
+            from visual_retrieval import improve_predictions
+
+            improved = improve_predictions(
+                images, queries, read_gallery, read_patch, predictions, model_hints,
+                args.model_dir, args.model_profile, args.model_device, deadline, diagnostics,
+            )
+            write_predictions(output, improved)
+        except Exception:
+            traceback.print_exc()
+            print("Model pass failed; baseline predictions are available", flush=True)
+    if diagnostics is not None:
+        diagnostics["unreadable_queries"] = list(unreadable_queries)
+        diagnostics["baseline_candidates"] = [
+            {"query_id": row["query_id"],
+             "exact": [images[index]["image_id"] for index in exact],
+             "image_ids": [images[index]["image_id"] for index in seeds]}
+            for row, (exact, seeds) in zip(queries, model_hints)
+        ]
+        args.diagnostics.parent.mkdir(parents=True, exist_ok=True)
+        args.diagnostics.write_text(json.dumps(diagnostics, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

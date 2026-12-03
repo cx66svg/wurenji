@@ -17,6 +17,43 @@
 
 Docker 构建与断网实测本机无法执行（没有容器引擎），操作步骤见 [云端打包指南.md](云端打包指南.md)；各轮实验记录、失败分析与交付报告在 `repro_20261201/`，第 5 轮的改动说明与交接步骤见 `repro_20261201/exp_round5/交接说明_20261203.md`。
 
+## 第 6 轮候选
+
+公开榜上 `r5-compat` 的得分为 0.003110，用时 893 秒。836 条查询中正确来源图进入前五 13 次，排第一和定位命中均为 0。第 6 轮候选保留精确锚点和 NCC ≥ 0.93 的结果，对其余查询按图库分块建立 RootSIFT 索引。用对应点拟合相似变换，几何内点充分时更新首位与原图坐标，较弱的候选用于补前五。CLI 先写出完整基线，再原子更新。 [赛事公开榜](http://121.196.102.212/prod-api/portal/ranking/1856158738000052240)
+
+原始 296 条输出与 `r5` 完全一致，JPEG85 本地估分由 0.9652 提高到 0.9872，55 条扰动留出查询由 0.0291 提高到 0.3818。Docker 24 已验证未压缩归档回读和断网推理。 [第 6 轮实验结果](repro_20261201/exp_round6/实验结果_20261203.md)
+
+CPU 候选镜像的默认入口启用全图库 RootSIFT。直接运行源码时用 `--sparse-retrieval 1` 开启。
+
+```bash
+python run.py --input .qiyuan/local_input --output .qiyuan/pred.json \
+  --sparse-retrieval 1 --diagnostics .qiyuan/diagnostics.json
+docker build --platform linux/amd64 -t qiyuan-drone:r6-sift .
+docker save -o qiyuan-drone-r6-sift.tar qiyuan-drone:r6-sift
+```
+
+### 大模型实验配置
+
+默认 `--model-profile dino-sift`。`dino` 跑召回消融，`loftr` 复核原始候选，`both` 启用包含 EfficientLoFTR 的实验组合。`--diagnostics` 可记录各路前八候选、读取失败的查询和模型耗时。模型目录由 `tools/prepare_model_assets.py` 准备，文件修订和哈希固定，推理从本地加载。 [DINOv2 权重](https://huggingface.co/facebook/dinov2-small) · [EfficientLoFTR 权重](https://huggingface.co/zju-community/efficientloftr)
+
+```bash
+python tools/prepare_model_assets.py .qiyuan/models
+python run.py --input .qiyuan/local_input --output .qiyuan/pred.json \
+  --model-dir .qiyuan/models --diagnostics .qiyuan/diagnostics.json
+```
+
+在 Linux 4090 主机构建大模型实验镜像，按正式入口断网验收。`verify_input` 是按官网字段组织的验证数据目录。
+
+```bash
+docker build --platform linux/amd64 -f Dockerfile.gpu -t qiyuan-drone:r6 .
+mkdir -p verify_output
+docker run --rm --gpus device=0 --network none --shm-size=2g \
+  -v "$PWD/verify_input:/input_path:ro" -v "$PWD/verify_output:/output_path" \
+  qiyuan-drone:r6
+python tools/smoke_check.py --input verify_input --pred verify_output/pred.json
+docker save -o qiyuan-drone-r6.tar qiyuan-drone:r6
+```
+
 ## 比赛口径
 
 初赛时间为 2026 年 12 月 1 日至 12 月 14 日 23:59:59。官网当前列出 1,048 张评测图库大图和 836 张查询图块。每个 `query_id` 输出一条 `retrieval` 和一条 `grounding`，后者的 `image_id` 由检索预测得到。`bbox` 使用原图左上角坐标 `[x, y, 128, 128]`。页面技术指引说明判分端会绕中心放大 3 倍。

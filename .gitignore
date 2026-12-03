@@ -1,4 +1,5 @@
 .venv/
+.qiyuan/
 __pycache__/
 *.pyc
 
