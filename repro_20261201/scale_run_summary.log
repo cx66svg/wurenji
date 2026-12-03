@@ -1,0 +1,6 @@
+1048 gallery images, 836 queries
+Gallery scan: 443.2s (decode 55.6s, anchors 0.0s, coarse 387.7s). Exact match for 0/836 queries
+Refinement: 5.4s (wide 0 pairs, full-match 0 pairs, 0.0s)
+Total: 456.9s, fallback answers: 0
+Wrote 1672 records to repro_20261201\scale_out\pred.json
+real	7m37.516s

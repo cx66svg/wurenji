@@ -1,6 +1,14 @@
+"""图搜图 + 定位推理入口。
+
+读取 /input_path 下的 info.json、queries.json、images/、patches/，把结果写到
+/output_path/pred.json。默认配置针对正式评测规模（1048 图库 / 836 查询）做了
+时间上界保护：任何阶段超出预算就降级出结果，保证一定写出合法的 pred.json。
+"""
+
 import argparse
 import json
 import time
+import traceback
 from pathlib import Path
 
 import cv2 as cv
@@ -12,6 +20,7 @@ COARSE_SCALE = 16
 ANCHOR_STRIDE = 32
 ANCHOR_OFFSET = (11, 7)
 ANCHOR_START = (PATCH_SIZE - ANCHOR_STRIDE) // 2
+BAD_THUMB = np.zeros((16, 16), np.uint8)
 
 
 def decode_image(data):
@@ -103,13 +112,14 @@ def find_exact(image, patches, keys, key_entries):
     return matches
 
 
-def precise_match(image, patch, approximate_x, approximate_y):
+def precise_match(image, patch, approximate_x, approximate_y, margin=2 * COARSE_SCALE):
     height, width = image.shape
-    margin = 2 * COARSE_SCALE
     x0 = max(0, approximate_x - margin)
     y0 = max(0, approximate_y - margin)
     x1 = min(width, approximate_x + PATCH_SIZE + margin)
     y1 = min(height, approximate_y + PATCH_SIZE + margin)
+    if x1 - x0 < PATCH_SIZE or y1 - y0 < PATCH_SIZE:
+        return -1.0, 0, 0
     response = match_response(image[y0:y1, x0:x1], patch)
     _, score, _, (x, y) = cv.minMaxLoc(response)
     return score, x0 + x, y0 + y
@@ -151,16 +161,30 @@ def filler_order(signatures, patch_signature, exclude_index, count=4):
 
 def predict(images, queries, read_image, read_patch, shortlist=12,
             anchor_max_count=1, miss_shortlist=0, full_match_fallback=False,
-            stats=None, fast_top5=False):
+            stats=None, fast_top5=False, budget_seconds=None, wide_search=False):
+    """Run retrieval and grounding.
+
+    budget_seconds bounds the whole call. When it runs out the remaining queries
+    get a best-effort answer instead of raising, so the caller always has a
+    complete prediction file to write. Defaults keep the original offline
+    behaviour used by validate.py.
+    """
     if not queries:
         return []
     if len(images) < 5 or shortlist < 5:
         raise ValueError("Retrieval requires at least five gallery images and candidates")
     cv.setNumThreads(1)
     start = time.monotonic()
-    color_patches = [read_patch(query) for query in queries]
-    if any(patch.shape[:2] != (PATCH_SIZE, PATCH_SIZE) for patch in color_patches):
-        raise ValueError("Every query patch must be 128 by 128 pixels")
+    deadline = None if not budget_seconds else start + budget_seconds
+    anchor_deadline = None if deadline is None else start + 0.45 * budget_seconds
+    coarse_deadline = None if deadline is None else start + 0.80 * budget_seconds
+
+    color_patches = []
+    for query in queries:
+        patch = read_patch(query)
+        if patch.shape[:2] != (PATCH_SIZE, PATCH_SIZE):
+            patch = cv.resize(patch, (PATCH_SIZE, PATCH_SIZE), interpolation=cv.INTER_AREA)
+        color_patches.append(patch)
     patches = [cv.cvtColor(patch, cv.COLOR_BGR2GRAY) for patch in color_patches]
     keys, key_entries = query_anchors(color_patches, anchor_max_count)
     coarse_patches = [coarse_image(patch) for patch in patches]
@@ -168,23 +192,39 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     exact_hits = [{} for _ in queries]
 
     decode_seconds = anchor_seconds = coarse_seconds = 0.0
+    skipped_images = 0
+    anchors_off = False
     smalls = [] if fast_top5 else None
     signatures = [] if fast_top5 else None
     for image_index, row in enumerate(images):
+        if anchor_deadline is not None and time.monotonic() > anchor_deadline and not anchors_off:
+            anchors_off = True
+            keys = keys[:0]
+            print("Anchor stage hit its time share; continuing with coarse matching", flush=True)
         mark = time.monotonic()
-        image = read_image(row)
-        gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
-        if min(gray.shape) < PATCH_SIZE:
-            raise ValueError(f"Gallery image is smaller than the query: {row['file_name']}")
+        try:
+            image = read_image(row)
+        except Exception as error:  # keep going: one bad file must not sink the run
+            skipped_images += 1
+            print(f"Skip unreadable gallery image {row.get('file_name')}: {error}", flush=True)
+            image = None
         decode_seconds += time.monotonic() - mark
 
-        mark = time.monotonic()
-        for patch_index, location in find_exact(image, color_patches, keys, key_entries).items():
-            exact_hits[patch_index][image_index] = location
-        anchor_seconds += time.monotonic() - mark
+        if image is not None and min(image.shape[:2]) >= PATCH_SIZE:
+            gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY)
+            mark = time.monotonic()
+            for patch_index, location in find_exact(image, color_patches, keys, key_entries).items():
+                exact_hits[patch_index][image_index] = location
+            anchor_seconds += time.monotonic() - mark
+            del image
+        else:
+            gray = None
 
         mark = time.monotonic()
-        small = coarse_image(gray)
+        if gray is None:
+            small = BAD_THUMB
+        else:
+            small = coarse_image(gray)
         if fast_top5:
             # Keep the thumbnail so the few anchor-miss queries can be ranked
             # later without decoding every gallery image a second time.
@@ -194,6 +234,8 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             signatures.append(signature / total if total else signature)
         else:
             for patch_index, patch in enumerate(coarse_patches):
+                if small.shape[0] < patch.shape[0] or small.shape[1] < patch.shape[1]:
+                    continue
                 response = match_response(small, patch)
                 _, score, _, (x, y) = cv.minMaxLoc(response)
                 coarse_hits[patch_index].append((score, image_index, x, y))
@@ -209,19 +251,28 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
         coarse_targets = miss_indexes if len(miss_indexes) * 2 <= len(queries) \
             else list(range(len(queries)))
         mark = time.monotonic()
+        processed = 0
         for patch_index in coarse_targets:
+            if coarse_deadline is not None and time.monotonic() > coarse_deadline:
+                print(f"Coarse stage hit its time share after {processed} queries", flush=True)
+                break
             template = coarse_patches[patch_index]
             for image_index, small in enumerate(smalls):
+                if small.shape[0] < template.shape[0] or small.shape[1] < template.shape[1]:
+                    continue
                 response = match_response(small, template)
                 _, score, _, (x, y) = cv.minMaxLoc(response)
                 coarse_hits[patch_index].append((score, image_index, x, y))
-            print(f"Coarse (fast path): {len(coarse_targets)} in queue", flush=True)
+            processed += 1
+            if processed % 50 == 0:
+                print(f"Coarse (fast path): {processed}/{len(coarse_targets)}", flush=True)
         coarse_seconds += time.monotonic() - mark
         coarse_orders = {patch_index: [image_index for _, image_index, _, _ in
                                        sorted(coarse_hits[patch_index],
                                               key=lambda hit: hit[0], reverse=True)]
-                         for patch_index in coarse_targets}
+                         for patch_index in coarse_targets[:processed]}
     else:
+        processed = len(queries)
         coarse_orders = None
     scan_seconds = decode_seconds + anchor_seconds + coarse_seconds
     n_anchor = sum(map(bool, exact_hits))
@@ -235,8 +286,11 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
     refined = [[] for _ in queries]
     full_match_pairs = 0
     full_match_seconds = 0.0
+    wide_pairs = 0
     refine_start = time.monotonic()
     for patch_index, hits in enumerate(coarse_hits):
+        if not hits and not exact_hits[patch_index]:
+            continue
         hits.sort(key=lambda hit: hit[0], reverse=True)
         exact = exact_hits[patch_index]
         use_full = full_match_fallback and not exact
@@ -250,22 +304,42 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
                 by_image.setdefault(image_index, []).append(
                     (patch_index, score, x, y, use_full))
 
+    full_match_budget = 200 if full_match_fallback else 0
     for image_index, candidates in by_image.items():
-        image = cv.cvtColor(read_image(images[image_index]), cv.COLOR_BGR2GRAY)
+        if deadline is not None and time.monotonic() > deadline:
+            print("Refinement hit the overall budget; remaining queries use coarse results", flush=True)
+            break
+        try:
+            image = cv.cvtColor(read_image(images[image_index]), cv.COLOR_BGR2GRAY)
+        except Exception as error:
+            print(f"Skip unreadable gallery image during refinement: {error}", flush=True)
+            continue
         for patch_index, coarse_score, x, y, use_full in candidates:
-            if use_full:
+            patch = patches[patch_index]
+            score, px, py = precise_match(image, patch, x * COARSE_SCALE, y * COARSE_SCALE)
+            if wide_search and score < 0.5:
+                # Coarse localisation can be off on repeated texture; retry in a
+                # much wider window. Far cheaper than a full-image scan.
+                wide_score, wx, wy = precise_match(
+                    image, patch, x * COARSE_SCALE, y * COARSE_SCALE,
+                    margin=6 * COARSE_SCALE,
+                )
+                wide_pairs += 1
+                if wide_score > score:
+                    score, px, py = wide_score, wx, wy
+            if use_full and score < 0.4 and full_match_pairs < full_match_budget:
                 mark = time.monotonic()
-                score, px, py = full_image_match(image, patches[patch_index])
+                full_score, fx, fy = full_image_match(image, patch)
                 full_match_seconds += time.monotonic() - mark
                 full_match_pairs += 1
-            else:
-                score, px, py = precise_match(
-                    image, patches[patch_index], x * COARSE_SCALE, y * COARSE_SCALE,
-                )
+                if full_score > score:
+                    score, px, py = full_score, fx, fy
             refined[patch_index].append((False, score, coarse_score, image_index, px, py))
+        del image
     refine_seconds = time.monotonic() - refine_start
     print(f"Refinement: {refine_seconds:.1f}s "
-          f"(full-match {full_match_pairs} pairs, {full_match_seconds:.1f}s)", flush=True)
+          f"(wide {wide_pairs} pairs, full-match {full_match_pairs} pairs, "
+          f"{full_match_seconds:.1f}s)", flush=True)
 
     signature_matrix = np.stack(signatures) if fast_top5 and signatures else None
     query_signatures = None
@@ -276,7 +350,9 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             total = signature.sum()
             query_signatures.append(signature / total if total else signature)
 
+    fallback_ids = [row["image_id"] for row in images[:5]]
     predictions = []
+    n_fallback = 0
     for query_index, (query, hits) in enumerate(zip(queries, refined)):
         if fast_top5 and exact_hits[query_index]:
             # Anchor already pins the source and its exact offset; rank 1 is the
@@ -296,7 +372,20 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             })
             continue
         if not hits:
-            raise ValueError(f"No candidate left for query {query['query_id']}")
+            # Deadline or a truncated coarse stage left this query without a
+            # candidate. Emit a syntactically valid answer rather than failing.
+            n_fallback += 1
+            predictions.append({
+                "query_id": query["query_id"], "type": "retrieval",
+                "ranking": list(fallback_ids),
+            })
+            predictions.append({
+                "query_id": query["query_id"], "type": "grounding",
+                "image_id": fallback_ids[0],
+                "score": 0.0,
+                "bbox": [0, 0, PATCH_SIZE, PATCH_SIZE],
+            })
+            continue
         hits.sort(key=lambda hit: (hit[0], hit[1], hit[2], -hit[3]), reverse=True)
         _, score, _, best, x, y = hits[0]
         predictions.append({
@@ -307,10 +396,10 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             "query_id": query["query_id"], "type": "grounding",
             "image_id": images[best]["image_id"],
             "score": min(1.0, max(0.0, float(score))),
-            "bbox": [x, y, PATCH_SIZE, PATCH_SIZE],
+            "bbox": [int(x), int(y), PATCH_SIZE, PATCH_SIZE],
         })
     total = time.monotonic() - start
-    print(f"Total: {total:.1f}s", flush=True)
+    print(f"Total: {total:.1f}s, fallback answers: {n_fallback}", flush=True)
 
     if stats is not None:
         anchor_rows = []
@@ -327,13 +416,20 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
             "anchor_max_count": anchor_max_count,
             "miss_shortlist": miss_limit,
             "full_match_fallback": bool(full_match_fallback),
+            "wide_search": bool(wide_search),
+            "budget_seconds": budget_seconds,
             "n_anchor_hit": n_anchor,
             "n_miss": len(queries) - n_anchor,
+            "n_fallback": n_fallback,
+            "n_skipped_images": skipped_images,
+            "anchors_disabled": anchors_off,
+            "coarse_processed": processed,
             "decode_seconds": round(decode_seconds, 2),
             "anchor_seconds": round(anchor_seconds, 2),
             "coarse_seconds": round(coarse_seconds, 2),
             "scan_seconds": round(scan_seconds, 2),
             "refine_seconds": round(refine_seconds, 2),
+            "wide_pairs": wide_pairs,
             "full_match_pairs": full_match_pairs,
             "full_match_seconds": round(full_match_seconds, 2),
             "total_seconds": round(total, 2),
@@ -349,35 +445,150 @@ def predict(images, queries, read_image, read_patch, shortlist=12,
 
 
 def input_file(root, relative):
-    path = (root / relative).resolve()
+    path = Path(str(relative).replace("\\", "/"))
+    if not path.is_absolute():
+        path = root / path
+    path = path.resolve()
     if not path.is_relative_to(root):
         raise ValueError(f"Input path is outside the dataset: {relative}")
     return path
 
 
+def row_field(row, *names):
+    for name in names:
+        if name in row and row[name] not in (None, ""):
+            return row[name]
+    raise KeyError(f"Missing field {names} in {sorted(row)}")
+
+
+def as_list(value, what):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("images", "queries", "data", "items", "list", "results"):
+            if isinstance(value.get(key), list):
+                return value[key]
+        for item in value.values():
+            if isinstance(item, list):
+                return item
+    raise ValueError(f"Cannot read {what}: expected a JSON array")
+
+
+def read_json(root, names):
+    for name in names:
+        path = root / name
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8-sig"))
+    for path in sorted(root.glob("*.json")):
+        try:
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        if isinstance(value, list) and value and isinstance(value[0], dict):
+            keys = set(value[0])
+            if {"file_name", "filename"} & keys:
+                return value
+            if {"image_patch", "patch", "patch_path"} & keys:
+                return value
+    raise FileNotFoundError(f"None of {names} found under {root}")
+
+
+def load_images(root, info):
+    rows = []
+    for index, row in enumerate(info, start=1):
+        name = str(row_field(row, "file_name", "filename", "image_name", "name", "path"))
+        rows.append({
+            "image_id": row.get("image_id", index),
+            "file_name": name,
+            "path": input_file(root, Path("images") / name) if not Path(name).is_absolute()
+                    else Path(name),
+        })
+    return rows
+
+
+def load_queries(root, queries):
+    rows = []
+    for index, row in enumerate(queries, start=1):
+        patch = str(row_field(row, "image_patch", "patch", "patch_path", "query_patch"))
+        rows.append({
+            "query_id": row.get("query_id", index),
+            "image_patch": patch,
+            "path": input_file(root, patch) if not Path(patch).is_absolute() else Path(patch),
+        })
+    return rows
+
+
+def fallback_predictions(images, queries):
+    ids = [row["image_id"] for row in images[:5]] or [1, 2, 3, 4, 5]
+    out = []
+    for query in queries:
+        out.append({"query_id": query.get("query_id"), "type": "retrieval",
+                    "ranking": list(ids)})
+        out.append({"query_id": query.get("query_id"), "type": "grounding",
+                    "image_id": ids[0], "score": 0.0,
+                    "bbox": [0, 0, PATCH_SIZE, PATCH_SIZE]})
+    return out
+
+
+def write_predictions(path, predictions):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    with temp.open("w", encoding="utf-8") as file:
+        json.dump(predictions, file, ensure_ascii=False, allow_nan=False)
+    temp.replace(path)
+    print(f"Wrote {len(predictions)} records to {path}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=Path("/input_path"))
-    parser.add_argument("--output", type=Path, default=Path("/output_path/pred.json"))
+    parser.add_argument("paths", nargs="*", type=Path)
+    parser.add_argument("--input", type=Path, default=None)
+    parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--shortlist", type=int, default=12)
     parser.add_argument("--anchor-max-count", type=int, default=64)
-    parser.add_argument("--miss-shortlist", type=int, default=25)
-    parser.add_argument("--full-match-fallback", type=int, choices=(0, 1), default=1)
+    parser.add_argument("--miss-shortlist", type=int, default=8)
+    parser.add_argument("--full-match-fallback", type=int, choices=(0, 1), default=0)
     parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
-    args = parser.parse_args()
-    root = args.input.resolve()
-    images = json.loads((root / "info.json").read_text(encoding="utf-8-sig"))
-    queries = json.loads((root / "queries.json").read_text(encoding="utf-8-sig"))
-    predictions = predict(
-        images, queries,
-        lambda row: decode_image(input_file(root, Path("images") / row["file_name"]).read_bytes()),
-        lambda row: decode_image(input_file(root, row["image_patch"]).read_bytes()),
-        args.shortlist, args.anchor_max_count, args.miss_shortlist,
-        bool(args.full_match_fallback), None, bool(args.fast_top5),
-    )
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as file:
-        json.dump(predictions, file, ensure_ascii=False, allow_nan=False)
+    parser.add_argument("--wide-search", type=int, choices=(0, 1), default=1)
+    parser.add_argument("--budget-seconds", type=float, default=2700.0)
+    args, _ = parser.parse_known_args()
+
+    root = args.input or (args.paths[0] if args.paths else Path("/input_path"))
+    output = args.output or (args.paths[1] if len(args.paths) > 1 else Path("/output_path/pred.json"))
+    root = root.resolve()
+    print(f"Input: {root}\nOutput: {output}", flush=True)
+
+    images = []
+    queries = []
+    try:
+        info = as_list(read_json(root, ["info.json", "image_info.json", "images.json"]), "info")
+        query_rows = as_list(read_json(root, ["queries.json", "query.json", "queries_info.json"]),
+                             "queries")
+        images = load_images(root, info)
+        queries = load_queries(root, query_rows)
+        print(f"{len(images)} gallery images, {len(queries)} queries", flush=True)
+
+        def read_gallery(row):
+            return decode_image(row["path"].read_bytes())
+
+        def read_patch(row):
+            try:
+                return decode_image(row["path"].read_bytes())
+            except Exception as error:
+                print(f"Skip unreadable patch {row['image_patch']}: {error}", flush=True)
+                return np.zeros((PATCH_SIZE, PATCH_SIZE, 3), np.uint8)
+
+        predictions = predict(
+            images, queries, read_gallery, read_patch,
+            args.shortlist, args.anchor_max_count, args.miss_shortlist,
+            bool(args.full_match_fallback), None, bool(args.fast_top5),
+            args.budget_seconds, bool(args.wide_search),
+        )
+    except Exception:
+        traceback.print_exc()
+        print("Falling back to a minimal valid prediction file", flush=True)
+        predictions = fallback_predictions(images, queries)
+    write_predictions(output, predictions)
 
 
 if __name__ == "__main__":

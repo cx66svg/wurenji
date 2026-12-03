@@ -21,20 +21,20 @@ bash build_and_test.sh
 
 ```bash
 # 1. 构建（在项目根目录 C:\Users\Administrator\Desktop\无人机图像）
-docker build -t qiyuan-drone:r3 .
+docker build -t qiyuan-drone:r5 .
 
 # 2. 记录大小
-docker image inspect qiyuan-drone:r3 --format '{{.Size}}'
+docker image inspect qiyuan-drone:r5 --format '{{.Size}}'
 
 # 3. 导出
-docker save qiyuan-drone:r3 | gzip > qiyuan-drone-r3.tar.gz
-ls -lh qiyuan-drone-r3.tar.gz
+docker save qiyuan-drone:r5 | gzip > qiyuan-drone-r5.tar.gz
+ls -lh qiyuan-drone-r5.tar.gz
 
 # 4. 断网运行（输入只读；296 个验证查询）
 time docker run --rm --network none \
   -v /path/to/repro_20261201/local_input:/input_path:ro \
   -v /path/to/out:/output_path \
-  qiyuan-drone:r3
+  qiyuan-drone:r5
 
 # 5. 核对（与本地基准逐条一致，应输出 PASS 592 records identical）
 python3 check_pred.py --pred /path/to/out/pred.json --expected expected_77_pred.json
@@ -54,7 +54,7 @@ python3 check_pred.py --pred /path/to/out/pred.json --expected expected_77_pred.
 timeout 3600 docker run --rm --network none \
   -v /data/official_input:/input_path:ro \
   -v /data/official_out:/output_path \
-  qiyuan-drone:r3
+  qiyuan-drone:r5
 ```
 
 按本机实测外推（粗筛 ∝ 图×查询、精匹配 ∝ 查询、全图匹配按失锚率）：失锚率 1% 约 10.5 分钟，10% 约 16 分钟，100% 约 71 分钟。60 分钟限时是否达标以正式机实测为准，`timeout 3600` 仅作兜底。
@@ -90,7 +90,7 @@ timeout 3600 docker run --rm --network none \
 据此的提交步骤：
 
 1. 有 Docker 的机器上 `bash build_and_test.sh`，确认 `PASS 592 records identical to baseline`。
-2. 产出 `qiyuan-drone-r3.tar.gz`（脚本默认名），记录绝对路径、字节数、sha256。
+2. 产出 `qiyuan-drone-r5.tar.gz`（脚本默认名），记录绝对路径、字节数、sha256。
 3. 赛道页「提交答案」→ 拖入该 tar.gz → 开始上传 → 记录提交 ID 与提交时间。
 4. 等状态从「待审核」变为「已通过 / 失败」，失败时按原因回修（最常见是入口或输出路径不符）。
 5. 单日 5 次额度，建议首版只作探路，确认审核通过后再迭代；额度零点重置。

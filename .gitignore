@@ -14,3 +14,10 @@ synthetic_out/
 # 镜像导出物
 *.tar
 *.tar.gz
+
+# 第 5 轮压力/规模演练的临时输入输出
+repro_20261201/stress_jpeg/
+repro_20261201/stress_out/
+repro_20261201/scale_input/
+repro_20261201/scale_out/
+repro_20261201/val_check_v2.json

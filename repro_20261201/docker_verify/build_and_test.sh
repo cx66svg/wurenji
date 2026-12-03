@@ -7,8 +7,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$(cd "$HERE/../.." && pwd)"            # 无人机图像/
 INPUT="$PROJ/repro_20261201/local_input"      # 296 查询的模拟官方输入（只读挂载）
 OUT="$HERE/container_out"
-IMAGE="qiyuan-drone:r3"
-TARBALL="$HERE/qiyuan-drone-r3.tar.gz"
+IMAGE="qiyuan-drone:r5"
+TARBALL="$HERE/qiyuan-drone-r5.tar.gz"
 
 mkdir -p "$OUT"
 
