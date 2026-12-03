@@ -1,0 +1,15 @@
+ARG BASE_IMAGE=qiyuan-drone:r6-sift
+FROM ${BASE_IMAGE} AS dependencies
+COPY deps/*.whl /wheels/
+RUN python -m pip install --no-cache-dir --no-index --find-links=/wheels \
+    --target=/opt/lightglue-deps 'torch==2.15.0+cpu' \
+    && PYTHONPATH=/opt/lightglue-deps python -c 'import torch; print(torch.__version__)'
+
+FROM ${BASE_IMAGE}
+WORKDIR /workspace
+COPY --from=dependencies /opt/lightglue-deps /opt/lightglue-deps
+COPY run.py sparse_retrieval.py visual_retrieval.py lightglue_rerank.py ./
+COPY lightglue/ /opt/lightglue/
+ENV PYTHONPATH=/opt/lightglue-deps \
+    QIYUAN_LIGHTGLUE_DIR=/opt/lightglue
+CMD ["python", "/workspace/run.py", "--budget-seconds", "3000"]

@@ -582,6 +582,8 @@ def main():
     parser.add_argument("--budget-seconds", type=float, default=2700.0)
     parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1),
                         default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"))
+    parser.add_argument("--lightglue-dir", type=Path,
+                        default=os.environ.get("QIYUAN_LIGHTGLUE_DIR"))
     parser.add_argument("--model-dir", type=Path, default=os.environ.get("QIYUAN_MODEL_DIR"))
     parser.add_argument("--model-profile", choices=("dino", "dino-sift", "loftr", "both"),
                         default=os.environ.get("QIYUAN_MODEL_PROFILE", "dino-sift"))
@@ -597,9 +599,12 @@ def main():
     images = []
     queries = []
     start = time.monotonic()
-    model_hints = [] if args.sparse_retrieval or args.model_dir or args.diagnostics else None
-    diagnostics = {} if args.diagnostics else None
+    diagnostics = {} if args.diagnostics or args.lightglue_dir else None
+    model_hints = [] if args.sparse_retrieval or args.model_dir or diagnostics is not None else None
     unreadable_queries = set()
+    baseline_budget = args.budget_seconds
+    if (args.sparse_retrieval or args.model_dir or args.lightglue_dir) and baseline_budget > 0:
+        baseline_budget = min(baseline_budget, 1050.0)
     try:
         info = as_list(read_json(root, ["info.json", "image_info.json", "images.json"]), "info")
         query_rows = as_list(read_json(root, ["queries.json", "query.json", "queries_info.json"]),
@@ -619,9 +624,6 @@ def main():
                 print(f"Skip unreadable patch {row['image_patch']}: {error}", flush=True)
                 return np.zeros((PATCH_SIZE, PATCH_SIZE, 3), np.uint8)
 
-        baseline_budget = args.budget_seconds
-        if (args.sparse_retrieval or args.model_dir) and baseline_budget > 0:
-            baseline_budget = min(baseline_budget, 1050.0)
         predictions = predict(
             images, queries, read_gallery, read_patch,
             args.shortlist, args.anchor_max_count, args.miss_shortlist,
@@ -634,16 +636,49 @@ def main():
         predictions = fallback_predictions(images, queries)
     write_predictions(output, predictions)
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
+    sparse_deadline = deadline
+    if args.lightglue_dir and args.budget_seconds > 0:
+        sparse_deadline = start + max(baseline_budget, args.budget_seconds * 0.8)
     if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
         try:
             from sparse_retrieval import retrieve_sparse
 
             predictions = retrieve_sparse(images, queries, read_gallery, read_patch, predictions,
-                                          model_hints, deadline, diagnostics)
+                                          model_hints, sparse_deadline, diagnostics)
             write_predictions(output, predictions)
         except Exception:
             traceback.print_exc()
             print("RootSIFT pass failed; baseline predictions are available", flush=True)
+    if diagnostics is not None:
+        diagnostics["unreadable_queries"] = list(unreadable_queries)
+        diagnostics["baseline_candidates"] = [
+            {"query_id": row["query_id"],
+             "exact": [images[index]["image_id"] for index in exact],
+             "image_ids": [images[index]["image_id"] for index in seeds],
+             "locations": [[images[index]["image_id"], x, y]
+                           for index, (x, y) in seeds.items()]}
+            for row, (exact, seeds) in zip(queries, model_hints)
+        ]
+    if args.lightglue_dir and model_hints and len(model_hints) == len(queries):
+        if time.monotonic() < deadline:
+            try:
+                from lightglue_rerank import rerank
+
+                predictions, stats = rerank(
+                    images, queries, predictions, diagnostics,
+                    args.lightglue_dir / "lightglue.py",
+                    args.lightglue_dir / "sift_lightglue.pth",
+                    args.model_device, deadline,
+                )
+                diagnostics["lightglue"] = stats
+                print(f"LightGlue: {json.dumps(stats)}", flush=True)
+                if stats["accepted_queries"]:
+                    write_predictions(output, predictions)
+            except Exception:
+                traceback.print_exc()
+                print("LightGlue pass failed; previous predictions are available", flush=True)
+        else:
+            print("LightGlue skipped at the inference deadline", flush=True)
     if args.model_dir and model_hints and len(model_hints) == len(queries):
         try:
             from visual_retrieval import improve_predictions
@@ -656,16 +691,7 @@ def main():
         except Exception:
             traceback.print_exc()
             print("Model pass failed; baseline predictions are available", flush=True)
-    if diagnostics is not None:
-        diagnostics["unreadable_queries"] = list(unreadable_queries)
-        diagnostics["baseline_candidates"] = [
-            {"query_id": row["query_id"],
-             "exact": [images[index]["image_id"] for index in exact],
-             "image_ids": [images[index]["image_id"] for index in seeds],
-             "locations": [[images[index]["image_id"], x, y]
-                           for index, (x, y) in seeds.items()]}
-            for row, (exact, seeds) in zip(queries, model_hints)
-        ]
+    if args.diagnostics:
         args.diagnostics.parent.mkdir(parents=True, exist_ok=True)
         args.diagnostics.write_text(json.dumps(diagnostics, ensure_ascii=False) + "\n", encoding="utf-8")
 

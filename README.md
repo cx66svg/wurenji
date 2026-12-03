@@ -17,6 +17,24 @@
 
 Docker 构建与断网实测本机无法执行（没有容器引擎），操作步骤见 [云端打包指南.md](云端打包指南.md)；各轮实验记录、失败分析与交付报告在 `repro_20261201/`，第 5 轮的改动说明与交接步骤见 `repro_20261201/exp_round5/交接说明_20261203.md`。
 
+## 第 7 轮提交镜像
+
+`qiyuan-drone:r7-lightglue` 在 `r6-sift` 写出完整预测后，用离线 SIFT-LightGlue 复核低置信查询现有的前五候选。精确锚点、NCC ≥ 0.93 或 RootSIFT 已有至少 5 个几何内点的查询保留原结果。每条查询在候选复核完成后才允许更新。镜像使用 CPU 推理，默认总预算为 3,000 秒。
+
+正式入口在 55 条旋转、缩放和重压缩留出查询上的本地估分由 0.3818 提高至 0.5418。首位命中和 IoU ≥ 0.75 的定位命中均由 18 条增至 29 条。原始组和 JPEG85 组各 296 条查询与 `r6-sift` 的输出逐条一致。 [实验数据和计分方法](repro_20261201/exp_round7/README.md)
+
+构建前先加载 `qiyuan-drone:r6-sift` 的 Linux amd64 镜像。把 `Dockerfile.lightglue`、`run.py`、`sparse_retrieval.py`、`visual_retrieval.py` 和 `lightglue_rerank.py` 复制到一个单独的构建目录。其 `deps/` 放 PyTorch 2.15.0 CPU 的 Python 3.12 Linux amd64 wheel 及依赖，`lightglue/` 放 `lightglue.py`、`sift_lightglue.pth` 和 `LICENSE`。运行时校验模型代码和权重的 SHA-256。 [wheel 文件与校验值](repro_20261201/exp_round7/wheels.SHA256SUMS) · [固定版本源码和许可证](https://github.com/cvg/LightGlue/tree/5a650c444718caffc2669dc0094cde908f42dd73) · [官方权重](https://github.com/cvg/LightGlue/releases/tag/v0.1_arxiv) · [PyTorch CPU wheel 索引](https://download.pytorch.org/whl/cpu/torch/)
+
+```bash
+# 从构建目录执行。提交包使用 Docker Engine 24 导出并回读。
+DOCKER_BUILDKIT=0 docker build --platform linux/amd64 --network none \
+  -f Dockerfile.lightglue -t qiyuan-drone:r7-lightglue .
+docker save -o qiyuan-drone-r7-lightglue.tar qiyuan-drone:r7-lightglue
+docker load -i qiyuan-drone-r7-lightglue.tar
+```
+
+提交包经 Docker Engine 24.0.9 回读。在 Linux amd64 断网验收中，77 张图库和 12 条查询生成了 24 条有效记录，LightGlue 更新了 8 条查询。强制触发推理时限后，容器仍输出全部 24 条记录。该验收使用本地样例，正式评测用时由赛事平台测量。
+
 ## 第 6 轮候选
 
 第 7 轮固定候选的 LightGlue 重排、DINOv2 模型与分辨率对照见[实验记录](repro_20261201/exp_round7/README.md)。
