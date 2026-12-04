@@ -3,8 +3,10 @@
 !requirements.txt
 !run.py
 !Dockerfile.gpu
+!Dockerfile.r9
 !visual_retrieval.py
 !sparse_retrieval.py
+!lightglue_rerank.py
 !tools/
 tools/*
 !tools/prepare_model_assets.py

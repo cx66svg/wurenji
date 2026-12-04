@@ -13,6 +13,7 @@ import numpy as np
 
 
 CASES = ("photometric", "scale", "rotation", "occlusion")
+WIDE_CASES = ("photometric", "mirror", "mirror_rotation", "wider_scale")
 
 
 def stable(name):
@@ -40,6 +41,12 @@ def query_pixels(image, bbox, case, seed):
     elif case == "occlusion":
         angle = rng.uniform(-16, 16)
         scale = rng.uniform(0.85, 1.18)
+    elif case == "mirror_rotation":
+        angle = rng.choice((-33, -18, 19, 35))
+        scale = rng.uniform(0.72, 1.35)
+    elif case == "wider_scale":
+        angle = rng.uniform(-8, 8)
+        scale = rng.choice((0.40, 0.46, 2.20, 2.55))
 
     center = ((width - 1) / 2, (height - 1) / 2)
     matrix = cv.getRotationMatrix2D(center, angle, scale)
@@ -47,6 +54,8 @@ def query_pixels(image, bbox, case, seed):
     patch = cv.warpAffine(image, matrix, (width, height),
                           flags=cv.INTER_LINEAR | cv.WARP_INVERSE_MAP,
                           borderMode=cv.BORDER_REFLECT_101)
+    if case in ("mirror", "mirror_rotation"):
+        patch = cv.flip(patch, 1)
     levels = np.arange(256) / 255
     lut = np.rint(255 * levels ** rng.uniform(0.62, 1.52)).astype(np.uint8)
     patch = cv.LUT(patch, lut)
@@ -68,9 +77,11 @@ def main():
     parser.add_argument("--zip", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--per-split", type=int, default=44)
+    parser.add_argument("--profile", choices=("standard", "wide"), default="standard")
     args = parser.parse_args()
     cv.setNumThreads(2)
     input_dir, output = args.input, args.output
+    cases = WIDE_CASES if args.profile == "wide" else CASES
     rows = read(input_dir / "info.json")
     queries = read(input_dir / "queries.json")
     with ZipFile(args.zip) as archive:
@@ -114,7 +125,7 @@ def main():
             label = annotations[patch]
             image = cv.imread(str(input_dir / "images" / label["image"]), flags)
             query_id = 101 + index * 7
-            case = CASES[index % len(CASES)]
+            case = cases[index % len(cases)]
             seed = int.from_bytes(stable(patch)[:8], "little")
             destination = Path("patches") / patch
             (target / destination).write_bytes(query_pixels(image, label["bbox"], case, seed))

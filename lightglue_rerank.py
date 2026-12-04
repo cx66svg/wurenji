@@ -68,7 +68,8 @@ def plan_pairs(queries, grouped, diagnostics, candidate_limit):
         base = baseline.get(qid)
         if qid in unreadable or base is None or base["exact"] or grouped[qid]["grounding"]["score"] >= 0.93:
             continue
-        fits = sparse.get(qid, {}).get("locations", [])
+        sparse_row = sparse.get(qid, {})
+        fits = sparse_row.get("locations", [])
         if fits and fits[0][3] >= 5:
             continue
         eligible += 1
@@ -76,10 +77,12 @@ def plan_pairs(queries, grouped, diagnostics, candidate_limit):
         seeds.update({image_id: (x, y) for image_id, x, y, _ in fits})
         ranking = grouped[qid]["retrieval"]["ranking"]
         sparse_ids = [image_id for image_id, _, _, _ in fits]
+        mirrored_ids = set(sparse_row.get("mirrored_ids", ()))
         candidates = list(dict.fromkeys([*ranking, *sparse_ids, *seeds]))[:candidate_limit]
         for image_id in candidates:
             if image_id in seeds:
-                by_image[image_id].append((query, seeds[image_id], image_id in ranking))
+                by_image[image_id].append((query, seeds[image_id], image_id in ranking,
+                                           image_id in mirrored_ids))
     return by_image, eligible
 
 
@@ -93,13 +96,13 @@ def crop_region(gray, seed, side=384):
 
 @torch.inference_mode()
 def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
-           deadline=float("inf"), candidate_limit=5):
+           deadline=float("inf"), candidate_limit=5, read_gallery=None):
     started = time.monotonic()
     grouped = defaultdict(dict)
     for row in baseline:
         grouped[row["query_id"]][row["type"]] = row.copy()
     plans, eligible = plan_pairs(queries, grouped, diagnostics, candidate_limit)
-    pending = Counter(query["query_id"] for pairs in plans.values() for query, _, _ in pairs)
+    pending = Counter(query["query_id"] for pairs in plans.values() for query, _, _, _ in pairs)
     planned = sum(pending.values())
     stats = {"eligible_queries": eligible, "planned_pairs": planned, "model_pairs": 0,
              "accepted_queries": 0, "accepted_pairs": 0, "attempted_candidates": 0}
@@ -119,27 +122,31 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
         if time.monotonic() >= deadline:
             break
         try:
-            color = decode_image(images[image_id]["path"].read_bytes())
+            row = images[image_id]
+            color = read_gallery(row) if read_gallery else decode_image(row["path"].read_bytes())
         except (OSError, ValueError, cv.error):
             continue
         gray = cv.cvtColor(color, cv.COLOR_BGR2GRAY)
         height, width = gray.shape
-        for query, seed, in_ranking in pairs:
+        for query, seed, in_ranking, mirrored in pairs:
             if time.monotonic() >= deadline:
                 break
             qid = query["query_id"]
             pending[qid] -= 1
             stats["attempted_candidates"] += 1
-            if qid not in patches:
+            patch_key = (qid, mirrored)
+            if patch_key not in patches:
                 try:
                     patch = cv.cvtColor(decode_image(query["path"].read_bytes()), cv.COLOR_BGR2GRAY)
                 except (OSError, ValueError, cv.error):
-                    patches[qid] = None
+                    patches[patch_key] = None
                     continue
                 if patch.shape != (PATCH_SIZE, PATCH_SIZE):
                     patch = cv.resize(patch, (PATCH_SIZE, PATCH_SIZE), interpolation=cv.INTER_AREA)
-                patches[qid] = sift_features(patch, query_detector, device)
-            patch = patches[qid]
+                if mirrored:
+                    patch = cv.flip(patch, 1)
+                patches[patch_key] = sift_features(patch, query_detector, device)
+            patch = patches[patch_key]
             if patch is None:
                 continue
             region, origin = crop_region(gray, seed)

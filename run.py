@@ -24,8 +24,10 @@ ANCHOR_START = (PATCH_SIZE - ANCHOR_STRIDE) // 2
 BAD_THUMB = np.zeros((16, 16), np.uint8)
 
 
-def decode_image(data):
-    flags = cv.IMREAD_COLOR | cv.IMREAD_IGNORE_ORIENTATION
+def decode_image(data, respect_orientation=False):
+    flags = cv.IMREAD_COLOR
+    if not respect_orientation:
+        flags |= cv.IMREAD_IGNORE_ORIENTATION
     image = cv.imdecode(np.frombuffer(data, dtype=np.uint8), flags)
     if image is None:
         raise ValueError("Unable to decode image")
@@ -580,9 +582,11 @@ def main():
     parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
     parser.add_argument("--wide-search", type=int, choices=(0, 1), default=1)
     parser.add_argument("--budget-seconds", type=float, default=2700.0)
-    parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1, 2),
+    parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1, 2, 3),
                         default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"),
-                        help="0 disables RootSIFT, 1 uses a global cap, 2 allocates features by tile")
+                        help="0 disables RootSIFT, 1 uses a global cap, 2 uses tiles, 3 adds mirrored views")
+    parser.add_argument("--sparse-workers", type=int, choices=range(1, 5), default=3,
+                        help="Bound parallel gallery extraction in mode 3")
     parser.add_argument("--lightglue-dir", type=Path,
                         default=os.environ.get("QIYUAN_LIGHTGLUE_DIR"))
     parser.add_argument("--lightglue-candidates", type=int, choices=range(5, 13), default=5)
@@ -603,24 +607,53 @@ def main():
     start = time.monotonic()
     diagnostics = {} if args.diagnostics or args.lightglue_dir else None
     model_hints = [] if args.sparse_retrieval or args.model_dir or diagnostics is not None else None
+    multi_view = args.sparse_retrieval == 3
     unreadable_queries = set()
+    decoded_gallery, unreadable_gallery = set(), set()
+    dimension_mismatches, reoriented_gallery, resized_patches = set(), set(), set()
     baseline_budget = args.budget_seconds
     if (args.sparse_retrieval or args.model_dir or args.lightglue_dir) and baseline_budget > 0:
         baseline_budget = min(baseline_budget, 1050.0)
+        if multi_view:
+            baseline_budget = min(baseline_budget, 950.0, 0.35 * args.budget_seconds)
     try:
         info = as_list(read_json(root, ["info.json", "image_info.json", "images.json"]), "info")
         query_rows = as_list(read_json(root, ["queries.json", "query.json", "queries_info.json"]),
                              "queries")
         images = load_images(root, info)
         queries = load_queries(root, query_rows)
+        declared_size = {row["image_id"]: (meta.get("height"), meta.get("width"))
+                         for row, meta in zip(images, info)}
         print(f"{len(images)} gallery images, {len(queries)} queries", flush=True)
 
         def read_gallery(row):
-            return decode_image(row["path"].read_bytes())
+            if not multi_view:
+                return decode_image(row["path"].read_bytes())
+            image_id = row["image_id"]
+            try:
+                data = row["path"].read_bytes()
+                pixels = decode_image(data)
+                expected = declared_size[image_id]
+                if all(isinstance(size, int) and size > 0 for size in expected):
+                    if pixels.shape[:2] != expected and pixels.shape[:2] == expected[::-1]:
+                        oriented = decode_image(data, respect_orientation=True)
+                        if oriented.shape[:2] == expected:
+                            pixels = oriented
+                            reoriented_gallery.add(image_id)
+                    if pixels.shape[:2] != expected:
+                        dimension_mismatches.add(image_id)
+                decoded_gallery.add(image_id)
+                return pixels
+            except (OSError, ValueError, cv.error):
+                unreadable_gallery.add(image_id)
+                raise
 
         def read_patch(row):
             try:
-                return decode_image(row["path"].read_bytes())
+                pixels = decode_image(row["path"].read_bytes())
+                if multi_view and pixels.shape[:2] != (PATCH_SIZE, PATCH_SIZE):
+                    resized_patches.add(row["query_id"])
+                return pixels
             except Exception as error:
                 unreadable_queries.add(row["query_id"])
                 print(f"Skip unreadable patch {row['image_patch']}: {error}", flush=True)
@@ -640,14 +673,16 @@ def main():
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
     sparse_deadline = deadline
     if args.lightglue_dir and args.budget_seconds > 0:
-        sparse_deadline = start + max(baseline_budget, args.budget_seconds * 0.8)
+        sparse_share = 0.86 if multi_view else 0.8
+        sparse_deadline = start + max(baseline_budget, args.budget_seconds * sparse_share)
     if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
         try:
             from sparse_retrieval import retrieve_sparse
 
             predictions = retrieve_sparse(images, queries, read_gallery, read_patch, predictions,
                                           model_hints, sparse_deadline, diagnostics,
-                                          spatial=args.sparse_retrieval == 2)
+                                          spatial=args.sparse_retrieval >= 2, multi_view=multi_view,
+                                          workers=args.sparse_workers if multi_view else 1)
             write_predictions(output, predictions)
         except Exception:
             traceback.print_exc()
@@ -672,6 +707,7 @@ def main():
                     args.lightglue_dir / "lightglue.py",
                     args.lightglue_dir / "sift_lightglue.pth",
                     args.model_device, deadline, args.lightglue_candidates,
+                    read_gallery=read_gallery if multi_view else None,
                 )
                 diagnostics["lightglue"] = stats
                 print(f"LightGlue: {json.dumps(stats)}", flush=True)
@@ -694,6 +730,25 @@ def main():
         except Exception:
             traceback.print_exc()
             print("Model pass failed; baseline predictions are available", flush=True)
+    if multi_view:
+        audit = {
+            "gallery": len(images), "queries": len(queries),
+            "unique_gallery_ids": len({row["image_id"] for row in images}),
+            "unique_query_ids": len({row["query_id"] for row in queries}),
+            "decoded_gallery": len(decoded_gallery), "unreadable_gallery": len(unreadable_gallery),
+            "dimension_mismatches": len(dimension_mismatches),
+            "reoriented_gallery": len(reoriented_gallery), "unreadable_queries": len(unreadable_queries),
+            "resized_queries": len(resized_patches),
+            "anchors": sum(bool(exact) for exact, _ in model_hints),
+            "prediction_records": len(predictions), "seconds": round(time.monotonic() - start, 2),
+        }
+        if diagnostics is not None:
+            for key in ("sift_gallery_count", "sift_first_choices", "sift_query_views",
+                        "sift_mirrored_first_choices", "lightglue"):
+                if key in diagnostics:
+                    audit[key] = diagnostics[key]
+            diagnostics["run_audit"] = audit
+        print(f"Run audit: {json.dumps(audit)}", flush=True)
     if args.diagnostics:
         args.diagnostics.parent.mkdir(parents=True, exist_ok=True)
         args.diagnostics.write_text(json.dumps(diagnostics, ensure_ascii=False) + "\n", encoding="utf-8")

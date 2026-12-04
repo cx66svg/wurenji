@@ -1,0 +1,7 @@
+FROM qiyuan-drone:r7-lightglue
+
+WORKDIR /workspace
+COPY run.py sparse_retrieval.py lightglue_rerank.py visual_retrieval.py ./
+
+ENV QIYUAN_SPARSE_RETRIEVAL=3
+CMD ["python", "/workspace/run.py", "--budget-seconds", "3300", "--lightglue-candidates", "8"]
