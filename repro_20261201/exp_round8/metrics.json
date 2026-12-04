@@ -1,0 +1,281 @@
+{
+  "dev": {
+    "runs": {
+      "r7": {
+        "queries": 44,
+        "hits": {
+          "r1": 27,
+          "r5": 31,
+          "acc50": 27,
+          "acc75": 27,
+          "raw50": 27,
+          "raw75": 27,
+          "exact": 24
+        },
+        "score": 0.6318181818181818,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 4,
+            "r5": 5
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 6,
+            "r5": 7
+          },
+          "scale": {
+            "r1": 6,
+            "r5": 8
+          }
+        }
+      },
+      "r8-tiled": {
+        "queries": 44,
+        "hits": {
+          "r1": 35,
+          "r5": 40,
+          "acc50": 35,
+          "acc75": 35,
+          "raw50": 35,
+          "raw75": 35,
+          "exact": 31
+        },
+        "score": 0.8181818181818181,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 9,
+            "r5": 10
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 7,
+            "r5": 9
+          },
+          "scale": {
+            "r1": 8,
+            "r5": 10
+          }
+        }
+      },
+      "r8-final": {
+        "queries": 44,
+        "hits": {
+          "r1": 35,
+          "r5": 39,
+          "acc50": 35,
+          "acc75": 35,
+          "raw50": 35,
+          "raw75": 35,
+          "exact": 31
+        },
+        "score": 0.8136363636363636,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 9,
+            "r5": 9
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 7,
+            "r5": 9
+          },
+          "scale": {
+            "r1": 8,
+            "r5": 10
+          }
+        }
+      }
+    },
+    "final_vs_r7": {
+      "r1": {
+        "gained": 10,
+        "lost": 2
+      },
+      "r5": {
+        "gained": 10,
+        "lost": 2
+      }
+    }
+  },
+  "holdout": {
+    "runs": {
+      "r7": {
+        "queries": 44,
+        "hits": {
+          "r1": 29,
+          "r5": 33,
+          "acc50": 29,
+          "acc75": 29,
+          "raw50": 29,
+          "raw75": 29,
+          "exact": 26
+        },
+        "score": 0.6772727272727272,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 6,
+            "r5": 7
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 7,
+            "r5": 9
+          },
+          "scale": {
+            "r1": 5,
+            "r5": 6
+          }
+        }
+      },
+      "r8-tiled": {
+        "queries": 44,
+        "hits": {
+          "r1": 34,
+          "r5": 36,
+          "acc50": 34,
+          "acc75": 34,
+          "raw50": 34,
+          "raw75": 34,
+          "exact": 31
+        },
+        "score": 0.7818181818181819,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 8,
+            "r5": 9
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 7,
+            "r5": 8
+          },
+          "scale": {
+            "r1": 8,
+            "r5": 8
+          }
+        }
+      },
+      "r8-final": {
+        "queries": 44,
+        "hits": {
+          "r1": 34,
+          "r5": 37,
+          "acc50": 34,
+          "acc75": 34,
+          "raw50": 34,
+          "raw75": 34,
+          "exact": 31
+        },
+        "score": 0.7863636363636364,
+        "format_passed": true,
+        "by_case": {
+          "occlusion": {
+            "r1": 8,
+            "r5": 9
+          },
+          "photometric": {
+            "r1": 11,
+            "r5": 11
+          },
+          "rotation": {
+            "r1": 7,
+            "r5": 9
+          },
+          "scale": {
+            "r1": 8,
+            "r5": 8
+          }
+        }
+      },
+      "r5": {
+        "queries": 44,
+        "hits": {
+          "r1": 14,
+          "r5": 19,
+          "acc50": 14,
+          "acc75": 14,
+          "raw50": 14,
+          "raw75": 14,
+          "exact": 11
+        },
+        "score": 0.3409090909090909,
+        "format_passed": true
+      }
+    },
+    "final_vs_r7": {
+      "r1": {
+        "gained": 5,
+        "lost": 0
+      },
+      "r5": {
+        "gained": 4,
+        "lost": 0
+      }
+    }
+  },
+  "regression": {
+    "raw": {
+      "queries": 296,
+      "records_equal_to_r7": 592
+    },
+    "jpeg85": {
+      "r7": {
+        "queries": 296,
+        "hits": {
+          "r1": 292,
+          "r5": 293,
+          "acc50": 292,
+          "acc75": 292,
+          "raw50": 292,
+          "raw75": 292,
+          "exact": 292
+        },
+        "score": 0.9871621621621621,
+        "format_passed": true
+      },
+      "r8": {
+        "queries": 296,
+        "hits": {
+          "r1": 295,
+          "r5": 295,
+          "acc50": 295,
+          "acc75": 295,
+          "raw50": 295,
+          "raw75": 295,
+          "exact": 295
+        },
+        "score": 0.9966216216216216,
+        "format_passed": true
+      }
+    },
+    "deadline": {
+      "seconds_budget": 0.01,
+      "records": 88
+    }
+  },
+  "method": {
+    "tiled": "Run end to end against the disjoint capture-day cohorts.",
+    "final": "Replay revised Top5 policy against the same cached geometric candidates, then rerun LightGlue offline.",
+    "official_full_scale_verified": false
+  }
+}

@@ -25,6 +25,31 @@ def features(gray, detector, scale):
     return coordinates, root_sift
 
 
+def tiled_features(gray, detector, deadline):
+    side, margin, scale = 512, 32, 0.65
+    height, width = gray.shape
+    points, vectors = [], []
+    for y in range(0, height, side):
+        for x in range(0, width, side):
+            if time.monotonic() >= deadline:
+                break
+            left, top = max(0, x - margin), max(0, y - margin)
+            right, bottom = min(width, x + side + margin), min(height, y + side + margin)
+            if min(right - left, bottom - top) < 16:
+                continue
+            xy, root = features(gray[top:bottom, left:right], detector, scale)
+            xy += (left, top)
+            inside = ((xy[:, 0] >= x) & (xy[:, 0] < x + side) &
+                      (xy[:, 1] >= y) & (xy[:, 1] < y + side))
+            points.append(xy[inside])
+            vectors.append(root[inside])
+        if time.monotonic() >= deadline:
+            break
+    if not points:
+        return np.empty((0, 2), np.float32), np.empty((0, 128), np.float32)
+    return np.concatenate(points), np.concatenate(vectors)
+
+
 def geometric_candidate(keypoints, gallery_points, matches, shape):
     used_query, used_gallery, unique = set(), set(), []
     for query_index, (gallery_index, distance) in sorted(matches.items(), key=lambda item: item[1][1]):
@@ -62,9 +87,9 @@ def geometric_candidate(keypoints, gallery_points, matches, shape):
     return count, float(np.prod(spread)), -float(np.median(np.asarray(distances)[inliers])), x, y
 
 
-def index_gallery_block(images, start, read_image, detector, deadline):
+def index_gallery_block(images, start, read_image, detector, deadline, block, spatial):
     coordinates, descriptors, image_ids, shapes = [], [], [], {}
-    for index in range(start, min(start + GALLERY_BLOCK, len(images))):
+    for index in range(start, min(start + block, len(images))):
         if time.monotonic() >= deadline:
             break
         try:
@@ -74,7 +99,10 @@ def index_gallery_block(images, start, read_image, detector, deadline):
         gray = cv.cvtColor(color, cv.COLOR_BGR2GRAY)
         if min(gray.shape) < PATCH_SIZE:
             continue
-        points, vectors = features(gray, detector, min(0.65, 2200 / max(gray.shape)))
+        if spatial:
+            points, vectors = tiled_features(gray, detector, deadline)
+        else:
+            points, vectors = features(gray, detector, min(0.65, 2200 / max(gray.shape)))
         coordinates.append(points)
         descriptors.append(vectors)
         image_ids.append(np.full(len(vectors), index, dtype=np.int32))
@@ -83,7 +111,7 @@ def index_gallery_block(images, start, read_image, detector, deadline):
 
 
 def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, deadline,
-                    diagnostics=None):
+                    diagnostics=None, spatial=False):
     active = [index for index, (exact, _) in enumerate(hints)
               if not exact and baseline[2 * index + 1]["score"] < PRESERVE_NCC]
     if not active or time.monotonic() >= deadline:
@@ -92,24 +120,32 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
     cv.setNumThreads(2)
     cv.setRNGSeed(20261203)
     query_detector = cv.SIFT_create(nfeatures=128, contrastThreshold=0.012)
-    gallery_detector = cv.SIFT_create(nfeatures=2800, contrastThreshold=0.018)
+    gallery_detector = cv.SIFT_create(nfeatures=160 if spatial else 2800,
+                                     contrastThreshold=0.015 if spatial else 0.018)
     query_features = []
     for index in active:
+        if time.monotonic() >= deadline:
+            return baseline
         patch = read_patch(queries[index])
         gray = cv.cvtColor(patch, cv.COLOR_BGR2GRAY)
         gray = cv.resize(gray, (PATCH_SIZE, PATCH_SIZE), interpolation=cv.INTER_AREA)
-        query_features.append(features(gray, query_detector, 1.5))
+        main = features(gray, query_detector, 1.5)
+        if spatial:
+            extra = features(gray, query_detector, 1.0)
+            main = tuple(np.concatenate((first, second)) for first, second in zip(main, extra))
+        query_features.append(main)
     offsets = np.cumsum([0, *(len(points) for points, _ in query_features)])
     query_vectors = np.concatenate([vectors for _, vectors in query_features])
     if not len(query_vectors):
         return baseline
     candidates = [[] for _ in active]
     scanned = 0
-    for start in range(0, len(images), GALLERY_BLOCK):
+    block = 16 if spatial else GALLERY_BLOCK
+    for start in range(0, len(images), block):
         if time.monotonic() >= deadline:
             break
         points, vectors, owners, shapes = index_gallery_block(images, start, read_image,
-                                                               gallery_detector, deadline)
+                                                               gallery_detector, deadline, block, spatial)
         scanned += len(shapes)
         if not points:
             continue
@@ -157,6 +193,12 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
                 "bbox": [x, y, PATCH_SIZE, PATCH_SIZE], "score": min(0.99, 0.55 + 0.02 * count),
             }
             confident += 1
+        elif spatial:
+            # A four-point fit can contribute one alternative. Keep
+            # three-point hypotheses for LightGlue without changing Top 5.
+            if count < 4:
+                continue
+            ranking = [rank[0], found[0], *rank[1:]]
         else:
             ranking = [rank[0], *found, *rank[1:]]
         predictions[2 * index] = {**baseline[2 * index], "ranking": list(dict.fromkeys(ranking))[:5]}

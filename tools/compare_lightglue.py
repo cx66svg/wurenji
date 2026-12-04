@@ -17,6 +17,7 @@ def main():
     for argument in ("input", "baseline", "diagnostics", "source", "weights", "output"):
         parser.add_argument(f"--{argument}", type=Path, required=True)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    parser.add_argument("--candidate-limit", type=int, choices=range(5, 13), default=5)
     args = parser.parse_args()
     root = args.input.resolve()
     images = load_images(root, read_json(root / "info.json"))
@@ -24,6 +25,7 @@ def main():
     predictions, stats = rerank(
         images, queries, read_json(args.baseline), read_json(args.diagnostics),
         args.source, args.weights, args.device,
+        candidate_limit=args.candidate_limit,
     )
     write_predictions(args.output, predictions)
     args.output.with_suffix(".stats.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")

@@ -57,7 +57,7 @@ def sift_features(gray, detector, device):
     return tensors, (position + 0.5) / 1.5 - 0.5
 
 
-def plan_pairs(queries, grouped, diagnostics):
+def plan_pairs(queries, grouped, diagnostics, candidate_limit):
     baseline = {row["query_id"]: row for row in diagnostics["baseline_candidates"]}
     sparse = {row["query_id"]: row for row in diagnostics.get("sift_candidates", ())}
     unreadable = set(diagnostics.get("unreadable_queries", ()))
@@ -74,9 +74,12 @@ def plan_pairs(queries, grouped, diagnostics):
         eligible += 1
         seeds = {image_id: (x, y) for image_id, x, y in base["locations"]}
         seeds.update({image_id: (x, y) for image_id, x, y, _ in fits})
-        for image_id in grouped[qid]["retrieval"]["ranking"]:
+        ranking = grouped[qid]["retrieval"]["ranking"]
+        sparse_ids = [image_id for image_id, _, _, _ in fits]
+        candidates = list(dict.fromkeys([*ranking, *sparse_ids, *seeds]))[:candidate_limit]
+        for image_id in candidates:
             if image_id in seeds:
-                by_image[image_id].append((query, seeds[image_id]))
+                by_image[image_id].append((query, seeds[image_id], image_id in ranking))
     return by_image, eligible
 
 
@@ -90,13 +93,13 @@ def crop_region(gray, seed, side=384):
 
 @torch.inference_mode()
 def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
-           deadline=float("inf")):
+           deadline=float("inf"), candidate_limit=5):
     started = time.monotonic()
     grouped = defaultdict(dict)
     for row in baseline:
         grouped[row["query_id"]][row["type"]] = row.copy()
-    plans, eligible = plan_pairs(queries, grouped, diagnostics)
-    pending = Counter(query["query_id"] for pairs in plans.values() for query, _ in pairs)
+    plans, eligible = plan_pairs(queries, grouped, diagnostics, candidate_limit)
+    pending = Counter(query["query_id"] for pairs in plans.values() for query, _, _ in pairs)
     planned = sum(pending.values())
     stats = {"eligible_queries": eligible, "planned_pairs": planned, "model_pairs": 0,
              "accepted_queries": 0, "accepted_pairs": 0, "attempted_candidates": 0}
@@ -115,17 +118,24 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
     for image_id, pairs in plans.items():
         if time.monotonic() >= deadline:
             break
-        color = decode_image(images[image_id]["path"].read_bytes())
+        try:
+            color = decode_image(images[image_id]["path"].read_bytes())
+        except (OSError, ValueError, cv.error):
+            continue
         gray = cv.cvtColor(color, cv.COLOR_BGR2GRAY)
         height, width = gray.shape
-        for query, seed in pairs:
+        for query, seed, in_ranking in pairs:
             if time.monotonic() >= deadline:
                 break
             qid = query["query_id"]
             pending[qid] -= 1
             stats["attempted_candidates"] += 1
             if qid not in patches:
-                patch = cv.cvtColor(decode_image(query["path"].read_bytes()), cv.COLOR_BGR2GRAY)
+                try:
+                    patch = cv.cvtColor(decode_image(query["path"].read_bytes()), cv.COLOR_BGR2GRAY)
+                except (OSError, ValueError, cv.error):
+                    patches[qid] = None
+                    continue
                 if patch.shape != (PATCH_SIZE, PATCH_SIZE):
                     patch = cv.resize(patch, (PATCH_SIZE, PATCH_SIZE), interpolation=cv.INTER_AREA)
                 patches[qid] = sift_features(patch, query_detector, device)
@@ -147,7 +157,8 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
             targets = gallery[1][matches[:, 1]] + origin
             scores = output["scores"][0].float().cpu().numpy()
             _, unique = np.unique(points.round(), axis=0, return_index=True)
-            geometry = fit_geometry(points[unique], targets[unique], scores[unique], width, height, minimum=5)
+            geometry = fit_geometry(points[unique], targets[unique], scores[unique], width, height,
+                                    minimum=5 if in_ranking else 6)
             if geometry is not None:
                 confidence, x, y = geometry
                 fits[qid].append((confidence, image_id, x, y))
@@ -157,7 +168,7 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
         result = grouped[qid]
         score, image_id, x, y = max(candidates, key=lambda value: value[0])
         ranking = result["retrieval"]["ranking"]
-        result["retrieval"]["ranking"] = [image_id, *(value for value in ranking if value != image_id)]
+        result["retrieval"]["ranking"] = [image_id, *(value for value in ranking if value != image_id)][:5]
         result["grounding"].update(image_id=image_id, bbox=[x, y, PATCH_SIZE, PATCH_SIZE], score=score)
         stats["accepted_queries"] += 1
         stats["accepted_pairs"] += len(candidates)

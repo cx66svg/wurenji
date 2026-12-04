@@ -580,10 +580,12 @@ def main():
     parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
     parser.add_argument("--wide-search", type=int, choices=(0, 1), default=1)
     parser.add_argument("--budget-seconds", type=float, default=2700.0)
-    parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1),
-                        default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"))
+    parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1, 2),
+                        default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"),
+                        help="0 disables RootSIFT, 1 uses a global cap, 2 allocates features by tile")
     parser.add_argument("--lightglue-dir", type=Path,
                         default=os.environ.get("QIYUAN_LIGHTGLUE_DIR"))
+    parser.add_argument("--lightglue-candidates", type=int, choices=range(5, 13), default=5)
     parser.add_argument("--model-dir", type=Path, default=os.environ.get("QIYUAN_MODEL_DIR"))
     parser.add_argument("--model-profile", choices=("dino", "dino-sift", "loftr", "both"),
                         default=os.environ.get("QIYUAN_MODEL_PROFILE", "dino-sift"))
@@ -644,7 +646,8 @@ def main():
             from sparse_retrieval import retrieve_sparse
 
             predictions = retrieve_sparse(images, queries, read_gallery, read_patch, predictions,
-                                          model_hints, sparse_deadline, diagnostics)
+                                          model_hints, sparse_deadline, diagnostics,
+                                          spatial=args.sparse_retrieval == 2)
             write_predictions(output, predictions)
         except Exception:
             traceback.print_exc()
@@ -668,7 +671,7 @@ def main():
                     images, queries, predictions, diagnostics,
                     args.lightglue_dir / "lightglue.py",
                     args.lightglue_dir / "sift_lightglue.pth",
-                    args.model_device, deadline,
+                    args.model_device, deadline, args.lightglue_candidates,
                 )
                 diagnostics["lightglue"] = stats
                 print(f"LightGlue: {json.dumps(stats)}", flush=True)
