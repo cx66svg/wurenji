@@ -21,3 +21,7 @@ repro_20261201/stress_out/
 repro_20261201/scale_input/
 repro_20261201/scale_out/
 repro_20261201/val_check_v2.json
+
+# platform venv
+.venv-platform/
+platform_data/

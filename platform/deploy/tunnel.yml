@@ -1,0 +1,7 @@
+tunnel: 864188c6-26b5-43ec-89e6-58dce6170517
+credentials-file: C:\Users\ceris\.cloudflared\864188c6-26b5-43ec-89e6-58dce6170517.json
+
+ingress:
+  - hostname: uav.426tree.top
+    service: http://127.0.0.1:8200
+  - service: http_status:404

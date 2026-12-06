@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>启元 · 无人机航拍图搜图平台 V1.0</title>
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/portal.css?v=1">
+</head>
+<body class="portal-body">
+<header class="portal-top">
+  <a class="brand" href="/">
+    <span class="brand-mark">
+      <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+    </span>
+    <span class="brand-text"><strong>启元</strong><small>无人机航拍图搜图平台</small></span>
+  </a>
+  <nav class="portal-nav" aria-label="门户导航">
+    <a href="#capability">能力</a>
+    <a href="#workflow">工作流</a>
+    <a href="#boundary">数据说明</a>
+  </nav>
+  <div class="portal-actions">
+    <span class="portal-version">V0.1 · 公网预览</span>
+    <a class="btn btn-primary" href="/app">进入工作台</a>
+  </div>
+</header>
+
+<section class="hero">
+  <img class="hero-bg" src="/static/portal/hero-1.jpg" alt="程序化合成的航拍示意影像">
+  <div class="hero-scrim"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <p class="eyebrow">AERIAL IMAGE GEOLOCATOR / WHERE, NOT WHO</p>
+    <h1>让每一块影像，<br>找到它的空间归属。</h1>
+    <p class="lede">上传局部航拍图块，检索来源大图，返回 Top-5 候选、像素级定位框与可复核证据。面向航拍影像归档、证据追溯与作业复核。</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg" href="/app">进入影像定位工作站</a>
+      <a class="btn btn-ghost btn-lg" href="#workflow">查看工作流</a>
+    </div>
+    <dl class="hero-facts">
+      <div><dt>输入</dt><dd>128 × 128 局部图块</dd></div>
+      <div><dt>输出</dt><dd>来源图 · Top-5 · 像素框</dd></div>
+      <div><dt>运行</dt><dd>CPU 推理 · 任务留痕</dd></div>
+    </dl>
+  </div>
+  <div class="hero-index"><span>01</span> / 03</div>
+  <div class="hero-caption">合成示意影像 · 非真实航拍数据</div>
+</section>
+
+<section id="capability" class="section section-capability">
+  <header class="section-head">
+    <p class="eyebrow">CAPABILITY / 能力边界</p>
+    <h2>不是身份检索，而是空间定位</h2>
+    <p>启元回答的是 Where：这块局部影像来自哪张大图、落在哪个像素位置。系统不判断人物身份，不做跨镜头追踪。</p>
+  </header>
+  <div class="cap-grid">
+    <article class="cap-card">
+      <span class="cap-no">01</span>
+      <h3>图块检索</h3>
+      <p>固定图库版本内全库扫描，返回 Top-5 来源图号与排序。</p>
+      <span class="cap-tag tag-live">真实引擎</span>
+    </article>
+    <article class="cap-card">
+      <span class="cap-no">02</span>
+      <h3>像素级定位</h3>
+      <p>对 Top-1 来源图给出 [x, y, 128, 128] 原始像素定位框与相似度分数。</p>
+      <span class="cap-tag tag-live">真实引擎</span>
+    </article>
+    <article class="cap-card">
+      <span class="cap-no">03</span>
+      <h3>定位画布</h3>
+      <p>大图缩放、拖动、框显隐与 1:1 查看，显示坐标随视图同步。</p>
+      <span class="cap-tag tag-live">工作站</span>
+    </article>
+    <article class="cap-card">
+      <span class="cap-no">04</span>
+      <h3>批量作业</h3>
+      <p>ZIP 上传、队列执行、逐条状态与失败原因，结果进入定位档案。</p>
+      <span class="cap-tag tag-live">队列</span>
+    </article>
+    <article class="cap-card">
+      <span class="cap-no">05</span>
+      <h3>人工复核</h3>
+      <p>匹配确认 / 匹配存疑独立保存，不覆盖算法原始输出。</p>
+      <span class="cap-tag">记录</span>
+    </article>
+    <article class="cap-card">
+      <span class="cap-no">06</span>
+      <h3>成果导出</h3>
+      <p>检索档案导出 CSV / JSON / PDF，字段与原始结果一致。</p>
+      <span class="cap-tag">报告</span>
+    </article>
+  </div>
+</section>
+
+<section id="workflow" class="section section-workflow">
+  <div class="workflow-media">
+    <img src="/static/portal/workflow.jpg" alt="程序化合成的航拍影像工作流示意">
+    <div class="workflow-patch" aria-hidden="true"><span>QUERY 128×128</span></div>
+    <div class="workflow-pin" aria-hidden="true"></div>
+    <div class="workflow-readout">
+      <span>MATCH / TOP-1</span>
+      <strong>bbox [x, y, 128, 128]</strong>
+      <small>像素坐标 · 非经纬度</small>
+    </div>
+  </div>
+  <div class="workflow-copy">
+    <p class="eyebrow">WORKFLOW / 工作流</p>
+    <h2>从一块图块，到一条可复核的定位证据</h2>
+    <ol class="steps">
+      <li>
+        <span class="step-no">01</span>
+        <div><h3>图块输入</h3><p>上传局部航拍图块或使用演示查询，选择已就绪的图库版本。</p></div>
+      </li>
+      <li>
+        <span class="step-no">02</span>
+        <div><h3>全库检索</h3><p>独立 Worker 按固定命令执行原始引擎，返回 Top-5 图号与 Top-1 定位结果。</p></div>
+      </li>
+      <li>
+        <span class="step-no">03</span>
+        <div><h3>定位与复核</h3><p>在大图画布核对定位框与裁剪，保存人工复核结论，导出成果。</p></div>
+      </li>
+    </ol>
+    <p class="workflow-note">原始引擎、图库版本与执行耗时随记录保存，可按记录回放。</p>
+  </div>
+</section>
+
+<section id="boundary" class="section section-boundary">
+  <div class="boundary-head">
+    <p class="eyebrow">DATA &amp; BOUNDARY / 数据说明</p>
+    <h2>真实结果，明确边界</h2>
+  </div>
+  <div class="boundary-grid">
+    <article>
+      <h3>公网演示数据</h3>
+      <p>公开门户与公网工作站只使用程序化合成的示意影像；官方训练/验证影像、查询图块与标签不进入公网展示范围。</p>
+    </article>
+    <article>
+      <h3>坐标含义</h3>
+      <p>定位框为来源大图上的原始像素坐标，当前没有地理配准依据，不表述为经纬度、GPS 或真实地理坐标。</p>
+    </article>
+    <article>
+      <h3>分数与精度</h3>
+      <p>定位分数是引擎相似度，不是校准概率。没有合法真值的检索集不展示 R@1/R@5 等准确率；精度实验室单独标注评测口径。</p>
+    </article>
+    <article>
+      <h3>候选口径</h3>
+      <p>官方输出仅对 Top-1 提供 grounding，第 2–5 名不补造排序分与定位框，只展示真实候选与排名。</p>
+    </article>
+  </div>
+</section>
+
+<footer class="portal-foot">
+  <div class="brand">
+    <span class="brand-mark"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+    <span class="brand-text"><strong>启元</strong><small>无人机航拍图搜图平台 V1.0</small></span>
+  </div>
+  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · 合成示意影像</p>
+  <p class="foot-meta">V0.1 公网预览 · 426tree</p>
+</footer>
+</body>
+</html>

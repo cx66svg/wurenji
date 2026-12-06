@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>启元 · 无人机航拍图搜图平台</title>
+<link rel="stylesheet" href="/static/style.css?v=1">
+<link rel="stylesheet" href="/static/app.css?v=1">
+</head>
+<body class="app-body">
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><path d="M18 17h2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 14 4-4"/><path d="M4 17h16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M15 8l4 4-4 4M9 12h10"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 20V8"/><path d="m7 12 5-5 5 5"/><path d="M4 4h16"/></symbol>
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M10.5 8v5M8 10.5h5"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4M8 10.5h5"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><path d="M5 9h4M15 9h4M9 5v4M9 15v4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11A8 8 0 0 0 6 6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M20 20v-4h-4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M4 9h3M4 15h3M17 9h3M17 15h3M9 4v3M15 4v3M9 17v3M15 17v3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+
+<div id="boot" class="boot">
+  <div class="boot-mark"><svg class="icon"><use href="#i-target"/></svg></div>
+  <div class="boot-text">启元工作站 · 正在校验会话</div>
+</div>
+
+<section id="login-screen" class="login-screen" hidden>
+  <div class="login-visual">
+    <img src="/static/portal/hero-2.jpg" alt="合成航拍示意影像">
+    <div class="login-visual-scrim"></div>
+    <div class="login-visual-copy">
+      <p class="eyebrow">AERIAL IMAGE GEOLOCATOR</p>
+      <h1>让每一块影像，<br>找到它的空间归属。</h1>
+      <p>图块检索 · 像素定位 · 作业留痕</p>
+    </div>
+    <div class="login-visual-meta">启元 · 无人机航拍图搜图平台 V1.0</div>
+  </div>
+  <div class="login-panel">
+    <div class="login-box">
+      <div class="login-brand">
+        <span class="brand-mark"><svg class="icon"><use href="#i-target"/></svg></span>
+        <div>
+          <strong>启元</strong>
+          <span>无人机航拍图搜图平台</span>
+        </div>
+      </div>
+      <p class="login-hint">受控访问 · 操作留痕 · 请使用已分配账号登录</p>
+      <form id="login-form" autocomplete="on" novalidate>
+        <label class="field">
+          <span>账号</span>
+          <input name="username" id="login-username" autocomplete="username" required>
+        </label>
+        <label class="field">
+          <span>口令</span>
+          <input name="password" id="login-password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="login-error" class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="login-submit">进入工作站</button>
+      </form>
+      <div class="login-foot">
+        <a href="/">返回公开门户</a>
+        <span>V0.1 · 受控工作站</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="app-shell" class="app-shell" hidden>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark"><svg class="icon"><use href="#i-target"/></svg></span>
+      <span class="brand-text">
+        <strong>启元</strong>
+        <small>无人机航拍图搜图平台 · 空间定位工作站</small>
+      </span>
+    </a>
+    <div class="topbar-right">
+      <span id="env-tag" class="env-tag">本地模式</span>
+      <span id="worker-chip" class="worker-chip"><i></i><span>Worker 检测中</span></span>
+      <div class="topbar-user">
+        <svg class="icon"><use href="#i-user"/></svg>
+        <span id="user-name">—</span>
+        <small id="user-role">—</small>
+      </div>
+      <button class="icon-btn" data-action="logout" title="退出登录" aria-label="退出登录">
+        <svg class="icon"><use href="#i-logout"/></svg>
+      </button>
+    </div>
+  </header>
+  <nav class="mainnav" id="mainnav" aria-label="主导航">
+    <button data-route="dashboard"><svg class="icon"><use href="#i-grid"/></svg>态势总览</button>
+    <button data-route="workstation"><svg class="icon"><use href="#i-target"/></svg>影像定位</button>
+    <button data-route="gallery"><svg class="icon"><use href="#i-layers"/></svg>影像资源</button>
+    <button data-route="batch"><svg class="icon"><use href="#i-stack"/></svg>批量作业</button>
+    <button data-route="records"><svg class="icon"><use href="#i-folder"/></svg>定位档案</button>
+    <button data-route="lab"><svg class="icon"><use href="#i-gauge"/></svg>精度实验室</button>
+    <button data-route="deliverables"><svg class="icon"><use href="#i-download"/></svg>成果中心</button>
+    <button data-route="console"><svg class="icon"><use href="#i-terminal"/></svg>运行控制台</button>
+  </nav>
+  <main id="view" class="view" tabindex="-1"></main>
+  <footer class="statusbar">
+    <span id="status-left">启元工作站</span>
+    <span id="status-right">—</span>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<div id="modal" class="modal" hidden>
+  <div class="modal-backdrop" data-action="modal-close"></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <header class="modal-head">
+      <h2 id="modal-title">详情</h2>
+      <button class="icon-btn" data-action="modal-close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+    </header>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<script src="/static/app.js?v=1"></script>
+</body>
+</html>
