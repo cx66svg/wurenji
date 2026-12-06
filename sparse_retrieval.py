@@ -12,7 +12,9 @@ import numpy as np
 
 PATCH_SIZE = 128
 GALLERY_BLOCK = 40
-PRESERVE_NCC = 0.93
+# NOTE: the former PRESERVE_NCC=0.93 score gate was removed. An anchor miss means
+# the patch was re-encoded, so a high coarse NCC score is untrustworthy; every
+# anchor-miss query is now forced through RootSIFT geometric verification.
 
 
 def features(gray, detector, scale):
@@ -125,8 +127,11 @@ def index_gallery_block(images, indexes, read_image, detector, deadline, spatial
 
 def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, deadline,
                     diagnostics=None, spatial=False, multi_view=False, workers=1):
+    # An anchor miss means the patch was re-encoded relative to the gallery, so a
+    # high coarse NCC score is unreliable. Force every anchor-miss query through
+    # geometric verification instead of letting the 0.93 score gate skip it.
     active = [index for index, (exact, _) in enumerate(hints)
-              if not exact and baseline[2 * index + 1]["score"] < PRESERVE_NCC]
+              if not exact]
     if not active or time.monotonic() >= deadline:
         return baseline
     start_time = time.monotonic()

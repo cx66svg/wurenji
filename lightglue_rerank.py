@@ -66,7 +66,12 @@ def plan_pairs(queries, grouped, diagnostics, candidate_limit):
     for query in queries:
         qid = query["query_id"]
         base = baseline.get(qid)
-        if qid in unreadable or base is None or base["exact"] or grouped[qid]["grounding"]["score"] >= 0.93:
+        # An anchor hit (base["exact"] non-empty) already pins a precise location,
+        # so skip LightGlue. An anchor miss means the patch was re-encoded and the
+        # coarse NCC score is untrustworthy, so force geometric verification no
+        # matter how high the coarse score is.
+        anchor_pinned = bool(base and base["exact"])
+        if qid in unreadable or base is None or anchor_pinned:
             continue
         sparse_row = sparse.get(qid, {})
         fits = sparse_row.get("locations", [])

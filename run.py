@@ -550,6 +550,11 @@ def dataset_image_path(root, name, directory):
 
 
 def fallback_predictions(images, queries):
+    print("!!! FATAL FALLBACK: writing placeholder predictions for every query !!!",
+          flush=True)
+    print(f"!!! fallback queries={len(queries)} gallery={len(images)} — these "
+          f"answers are placeholders (bbox=[0,0,128,128], score=0) and will score "
+          f"near random if this fires on the official set !!!", flush=True)
     ids = [row["image_id"] for row in images[:5]] or [1, 2, 3, 4, 5]
     out = []
     for query in queries:
@@ -615,7 +620,12 @@ def main():
     if (args.sparse_retrieval or args.model_dir or args.lightglue_dir) and baseline_budget > 0:
         baseline_budget = min(baseline_budget, 1050.0)
         if multi_view:
-            baseline_budget = min(baseline_budget, 950.0, 0.35 * args.budget_seconds)
+            # Anchor matching is exact-pixel and fails on re-encoded patches, and
+            # coarse 16x16 localisation drifts; both are wasted effort at official
+            # scale. Give the anchor+coarse stage a short share and hand the saved
+            # time to RootSIFT geometric verification, which now handles every
+            # anchor-miss query.
+            baseline_budget = min(baseline_budget, 600.0, 0.20 * args.budget_seconds)
     try:
         info = as_list(read_json(root, ["info.json", "image_info.json", "images.json"]), "info")
         query_rows = as_list(read_json(root, ["queries.json", "query.json", "queries_info.json"]),
@@ -669,11 +679,17 @@ def main():
         traceback.print_exc()
         print("Falling back to a minimal valid prediction file", flush=True)
         predictions = fallback_predictions(images, queries)
+        if diagnostics is not None:
+            diagnostics["fatal_fallback"] = True
     write_predictions(output, predictions)
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
     sparse_deadline = deadline
     if args.lightglue_dir and args.budget_seconds > 0:
-        sparse_share = 0.86 if multi_view else 0.8
+        # RootSIFT now owns most of the budget: the anchor+coarse stage has been
+        # cut short, so start sparse retrieval as soon as the baseline returns and
+        # let it run until the LightGlue share. This gives geometric verification
+        # the time it needs to cover the full gallery for every anchor-miss query.
+        sparse_share = 0.92 if multi_view else 0.8
         sparse_deadline = start + max(baseline_budget, args.budget_seconds * sparse_share)
     if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
         try:
