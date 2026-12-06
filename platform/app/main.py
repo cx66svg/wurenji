@@ -1,8 +1,11 @@
 """FastAPI application for 启元·无人机航拍图搜图平台 V1.0."""
 
 import csv
+import hashlib
 import io
 import json
+import re
+import shutil
 import uuid
 import zipfile
 from datetime import datetime
@@ -208,7 +211,8 @@ def login(request: Request, body: dict):
     user = dict(row)
     token = security.create_token(user)
     csrf = security.new_csrf()
-    response = JSONResponse({"user": user_payload(user), "csrf": csrf})
+    response = JSONResponse({"user": user_payload(user), "csrf": csrf,
+                             "public_mode": is_public(request)})
     max_age = config.SESSION_HOURS * 3600
     secure = cookie_secure(request)
     response.set_cookie(config.COOKIE_NAME, token, max_age=max_age,
@@ -226,7 +230,8 @@ def auth_me(request: Request, user=Depends(security.current_user)):
     if not csrf:
         csrf = security.new_csrf()
     response = JSONResponse({"user": user_payload(user), "csrf": csrf,
-                             "cookie_secure": cookie_secure(request)})
+                             "cookie_secure": cookie_secure(request),
+                             "public_mode": is_public(request)})
     response.set_cookie(config.CSRF_COOKIE, csrf,
                         max_age=config.SESSION_HOURS * 3600, httponly=False,
                         samesite="lax", secure=cookie_secure(request), path="/")
@@ -339,6 +344,189 @@ def original(request: Request, gallery_id: str, image_id: int,
         raise HTTPException(status_code=404, detail="原图不存在")
     return FileResponse(row["original_path"], media_type="image/jpeg",
                         headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ---------------------------------------------------------------- gallery import
+
+def gallery_zip_entries(archive):
+    entries = []
+    total = 0
+    for info in archive.infolist():
+        name = info.filename.replace("\\", "/")
+        if info.is_dir():
+            continue
+        if name.startswith("__MACOSX/") or name.rsplit("/", 1)[-1] == ".DS_Store":
+            continue
+        if (name.startswith("/") or ".." in name.split("/") or ":" in name
+                or name.startswith("~")):
+            raise HTTPException(status_code=422,
+                                detail=f"ZIP 包含非法路径: {info.filename[:80]}")
+        mode = (info.external_attr >> 16) & 0o170000
+        if mode == 0o120000:
+            raise HTTPException(status_code=422, detail="ZIP 包含符号链接")
+        if Path(name).suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
+            raise HTTPException(status_code=422,
+                                detail=f"ZIP 包含非影像文件: {info.filename[:80]}")
+        if info.file_size > config.MAX_GALLERY_IMAGE_MB * 1024 * 1024:
+            raise HTTPException(status_code=413,
+                                detail=f"单张影像超过 {config.MAX_GALLERY_IMAGE_MB} MB")
+        total += info.file_size
+        if total > config.MAX_GALLERY_ZIP_MB * 2 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="解压总量超限")
+        entries.append(info)
+    if not entries:
+        raise HTTPException(status_code=422, detail="ZIP 中没有可用影像")
+    if len(entries) > config.MAX_GALLERY_IMAGES:
+        raise HTTPException(status_code=413,
+                            detail=f"单次导入不得超过 {config.MAX_GALLERY_IMAGES} 张")
+    return entries
+
+
+def thumbnail_bytes(image):
+    height, width = image.shape[:2]
+    thumb = image
+    scale = 480 / max(height, width)
+    if scale < 1:
+        thumb = cv.resize(image, None, fx=scale, fy=scale,
+                          interpolation=cv.INTER_AREA)
+    ok, encoded = cv.imencode(".jpg", thumb, [cv.IMWRITE_JPEG_QUALITY, 82])
+    if not ok:
+        raise HTTPException(status_code=422, detail="缩略图生成失败")
+    return encoded.tobytes()
+
+
+def extract_gallery_archive(archive, images_dir, thumbs_dir):
+    entries = gallery_zip_entries(archive)
+    seen_names = set()
+    seen_stems = set()
+    seen_hashes = set()
+    images = []
+    for index, info in enumerate(sorted(entries, key=lambda item: item.filename.casefold()),
+                                 start=1):
+        name = Path(info.filename.replace("\\", "/")).name
+        stem = Path(name).stem.casefold()
+        if name.casefold() in seen_names or stem in seen_stems:
+            raise HTTPException(status_code=422, detail=f"影像文件名重复: {name}")
+        with archive.open(info) as handle:
+            data = handle.read(config.MAX_GALLERY_IMAGE_MB * 1024 * 1024 + 1)
+        if len(data) > config.MAX_GALLERY_IMAGE_MB * 1024 * 1024:
+            raise HTTPException(status_code=413,
+                                detail=f"单张影像超过 {config.MAX_GALLERY_IMAGE_MB} MB")
+        image = cv.imdecode(np.frombuffer(data, np.uint8), cv.IMREAD_COLOR)
+        if image is None:
+            raise HTTPException(status_code=422, detail=f"无法解码影像: {name}")
+        height, width = image.shape[:2]
+        if width * height > config.MAX_IMAGE_PIXELS:
+            raise HTTPException(status_code=413, detail=f"影像像素数超限: {name}")
+        if min(width, height) < 32:
+            raise HTTPException(status_code=422, detail=f"影像尺寸过小: {name}")
+        digest = hashlib.sha256(data).hexdigest()
+        if digest in seen_hashes:
+            raise HTTPException(status_code=422, detail=f"ZIP 内存在重复影像: {name}")
+        seen_names.add(name.casefold())
+        seen_stems.add(stem)
+        seen_hashes.add(digest)
+        (images_dir / name).write_bytes(data)
+        (thumbs_dir / f"{Path(name).stem}.jpg").write_bytes(thumbnail_bytes(image))
+        images.append({
+            "image_id": index,
+            "file_name": name,
+            "width": int(width),
+            "height": int(height),
+            "bytes": len(data),
+            "sha256": digest,
+            "source": "web_import",
+            "license_note": "由管理员通过 Web 导入；授权由导入方负责",
+        })
+    return images
+
+
+@app.post("/api/gallery/import")
+async def import_gallery(request: Request, file: UploadFile = File(...),
+                         gallery_id: str = Form(""),
+                         note: str = Form(""),
+                         visibility: str = Form("private"),
+                         user=Depends(security.current_user),
+                         _=Depends(require_csrf)):
+    if is_public(request):
+        raise HTTPException(status_code=403, detail="公网不开放图库导入")
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    if visibility not in ("private", "public"):
+        raise HTTPException(status_code=422, detail="可见性参数无效")
+    gallery_id = gallery_id.strip().lower() or f"gv-import-{datetime.now():%Y%m%d-%H%M%S}"
+    if not re.fullmatch(r"[a-z][a-z0-9-]{2,39}", gallery_id):
+        raise HTTPException(status_code=422,
+                            detail="图库 ID 需为 3–40 位小写字母/数字/连字符，且以字母开头")
+    target = config.GALLERY_DIR / gallery_id
+    if target.exists():
+        raise HTTPException(status_code=409, detail="图库已存在，禁止静默覆盖")
+    note = note.strip()[:200]
+
+    staging_root = config.GALLERY_DIR / ".staging" / gallery_id
+    if staging_root.exists():
+        shutil.rmtree(staging_root)
+    images_dir = staging_root / "images"
+    thumbs_dir = staging_root / "thumbs"
+    images_dir.mkdir(parents=True)
+    thumbs_dir.mkdir(parents=True)
+    temp_zip = config.GALLERY_DIR / ".staging" / f"{gallery_id}-{uuid.uuid4().hex[:8]}.zip"
+    temp_zip.parent.mkdir(parents=True, exist_ok=True)
+    limit = config.MAX_GALLERY_ZIP_MB * 1024 * 1024
+    total = 0
+    try:
+        with temp_zip.open("wb") as handle:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > limit:
+                    raise HTTPException(status_code=413,
+                                        detail=f"ZIP 不得超过 {config.MAX_GALLERY_ZIP_MB} MB")
+                handle.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=422, detail="上传文件为空")
+        try:
+            with zipfile.ZipFile(temp_zip) as archive:
+                images = extract_gallery_archive(archive, images_dir, thumbs_dir)
+        except zipfile.BadZipFile:
+            raise HTTPException(status_code=422, detail="ZIP 文件损坏或格式不正确")
+        created = datetime.now().astimezone().isoformat(timespec="seconds")
+        if len(images) < 5:
+            raise HTTPException(status_code=422,
+                                detail="图库至少需要 5 张影像（引擎检索下限）")
+        manifest = {
+            "gallery_id": gallery_id,
+            "version": 1,
+            "status": "ready",
+            "visibility": visibility,
+            "created_at": created,
+            "image_count": len(images),
+            "source": "web_import",
+            "note": note or "管理员通过影像资源页导入",
+            "images": images,
+        }
+        (staging_root / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        staging_root.rename(target)
+    except HTTPException:
+        shutil.rmtree(staging_root, ignore_errors=True)
+        raise
+    except Exception as error:
+        shutil.rmtree(staging_root, ignore_errors=True)
+        raise HTTPException(status_code=422, detail=f"图库导入失败: {error}")
+    finally:
+        temp_zip.unlink(missing_ok=True)
+
+    db.sync_gallery_manifests()
+    with db.db() as conn:
+        db.log_event("gallery_import", user,
+                     f"gallery={gallery_id} images={len(images)} "
+                     f"visibility={visibility} bytes={total}",
+                     security.client_ip(request), conn=conn)
+    return {"ok": True, "gallery_id": gallery_id, "image_count": len(images),
+            "visibility": visibility, "bytes": total}
 
 
 # ---------------------------------------------------------------- single search
@@ -974,6 +1162,105 @@ def stats(request: Request, user=Depends(security.current_user)):
     }
 
 
+# ---------------------------------------------------------------- accounts
+
+def user_admin_only(request, user):
+    if is_public(request):
+        raise HTTPException(status_code=403, detail="公网不开放账号管理")
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+
+
+def user_row(row):
+    return {"id": row["id"], "username": row["username"],
+            "display_name": row["display_name"], "role": row["role"],
+            "is_active": bool(row["is_active"]),
+            "created_at": row["created_at"], "last_login_at": row["last_login_at"]}
+
+
+@app.get("/api/users")
+def list_users(request: Request, user=Depends(security.current_user)):
+    user_admin_only(request, user)
+    with db.db() as conn:
+        rows = conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+    return {"users": [user_row(row) for row in rows]}
+
+
+@app.post("/api/users")
+def create_user(request: Request, body: dict,
+                user=Depends(security.current_user),
+                _=Depends(require_csrf)):
+    user_admin_only(request, user)
+    username = str(body.get("username", "")).strip()
+    display_name = str(body.get("display_name", "")).strip()[:40] or username
+    role = str(body.get("role", "operator"))
+    password = str(body.get("password", ""))
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+        raise HTTPException(status_code=422,
+                            detail="账号需为 3–32 位字母/数字/下划线/点/连字符")
+    if role not in ("admin", "operator"):
+        raise HTTPException(status_code=422, detail="角色无效")
+    if len(password) < 10:
+        raise HTTPException(status_code=422, detail="初始口令至少 10 位")
+    with db.db() as conn:
+        exists = conn.execute("SELECT id FROM users WHERE username=?",
+                              (username,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="账号已存在")
+        conn.execute(
+            "INSERT INTO users (username, display_name, password_hash, role, "
+            "is_active, created_at) VALUES (?,?,?,?,1,?)",
+            (username, display_name, security.hash_password(password), role,
+             db.now()))
+        db.log_event("user_create", user, f"username={username} role={role}",
+                     security.client_ip(request), conn=conn)
+    return {"ok": True}
+
+
+@app.put("/api/users/{user_id}/toggle")
+def toggle_user(user_id: int, request: Request,
+                user=Depends(security.current_user),
+                _=Depends(require_csrf)):
+    user_admin_only(request, user)
+    with db.db() as conn:
+        target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="账号不存在")
+        if target["id"] == user["id"]:
+            raise HTTPException(status_code=400, detail="不能停用当前登录账号")
+        if target["role"] == "admin" and target["is_active"]:
+            admins = conn.execute(
+                "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND is_active=1"
+            ).fetchone()["n"]
+            if admins <= 1:
+                raise HTTPException(status_code=400, detail="不能停用最后一个管理员")
+        conn.execute("UPDATE users SET is_active=? WHERE id=?",
+                     (0 if target["is_active"] else 1, user_id))
+        db.log_event("user_toggle", user,
+                     f"username={target['username']} active={0 if target['is_active'] else 1}",
+                     security.client_ip(request), conn=conn)
+    return {"ok": True, "is_active": not bool(target["is_active"])}
+
+
+@app.post("/api/users/{user_id}/reset-password")
+def reset_user_password(user_id: int, request: Request, body: dict,
+                        user=Depends(security.current_user),
+                        _=Depends(require_csrf)):
+    user_admin_only(request, user)
+    password = str(body.get("password", ""))
+    if len(password) < 10:
+        raise HTTPException(status_code=422, detail="新口令至少 10 位")
+    with db.db() as conn:
+        target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="账号不存在")
+        conn.execute("UPDATE users SET password_hash=? WHERE id=?",
+                     (security.hash_password(password), user_id))
+        db.log_event("user_reset_password", user, f"username={target['username']}",
+                     security.client_ip(request), conn=conn)
+    return {"ok": True}
+
+
 # ---------------------------------------------------------------- admin
 
 @app.get("/api/logs")
@@ -1011,6 +1298,8 @@ def system_info(request: Request, user=Depends(security.current_user)):
         "limits": {"max_upload_mb": config.MAX_UPLOAD_MB,
                    "max_batch_zip_mb": config.MAX_BATCH_ZIP_MB,
                    "max_batch_items": config.MAX_BATCH_ITEMS,
+                   "max_gallery_zip_mb": config.MAX_GALLERY_ZIP_MB,
+                   "max_gallery_images": config.MAX_GALLERY_IMAGES,
                    "engine_timeout_seconds": config.ENGINE_TIMEOUT_SECONDS},
         "jobs": {row["status"]: row["n"] for row in jobs},
         "engine": engine_public_info(),

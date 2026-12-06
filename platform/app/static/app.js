@@ -104,6 +104,8 @@ function showApp() {
   $('#boot').hidden = true;
   $('#user-name').textContent = state.user.display_name || state.user.username;
   $('#user-role').textContent = state.user.role === 'admin' ? '管理员' : '操作员';
+  const consoleButton = document.querySelector('#mainnav button[data-route="console"]');
+  if (consoleButton) consoleButton.hidden = state.user.role !== 'admin';
 }
 
 function startClock() {
@@ -243,9 +245,9 @@ async function renderDashboard() {
           <div class="panel-head"><h2>${icon('grid')}快捷入口</h2></div>
           <div class="panel-body">
             <div class="quick-actions">
+              <button class="quick-action" data-route="gallery"><span class="qa-icon">${icon('layers')}</span><span><strong>影像资源</strong><small>版本、缩略图与导入</small></span></button>
               <button class="quick-action" data-route="workstation"><span class="qa-icon">${icon('target')}</span><span><strong>单图定位</strong><small>上传图块并执行真实检索</small></span></button>
               <button class="quick-action" data-route="batch"><span class="qa-icon">${icon('stack')}</span><span><strong>批量作业</strong><small>ZIP 上传与队列执行</small></span></button>
-              <button class="quick-action" data-route="gallery"><span class="qa-icon">${icon('layers')}</span><span><strong>影像资源</strong><small>缩略图网格与版本</small></span></button>
               <button class="quick-action" data-route="lab"><span class="qa-icon">${icon('gauge')}</span><span><strong>精度实验室</strong><small>val 评测口径与结果</small></span></button>
             </div>
           </div>
@@ -785,7 +787,11 @@ async function renderGallery() {
   <div class="page">
     <div class="section-title">
       <div><h1>影像资源</h1><p>版本化航拍影像图库；缩略图由导入时生成，检索使用原图。</p></div>
-      <div class="actions"><span class="tag">${versions.length} 个版本</span></div>
+      <div class="actions">
+        ${state.user.role === 'admin' && !state.publicMode
+          ? `<button class="btn btn-primary" id="gallery-import">${icon('upload')}导入影像</button>` : ''}
+        <span class="tag">${versions.length} 个版本</span>
+      </div>
     </div>
     <div class="gallery-toolbar">
       <label class="field"><span>图库</span><select id="gallery-picker">${versions.map((v) => `<option value="${esc(v.gallery_id)}" ${v.gallery_id === state.gallery ? 'selected' : ''}>${esc(v.gallery_id)} · v${v.version}</option>`).join('')}</select></label>
@@ -799,7 +805,72 @@ async function renderGallery() {
   picker.addEventListener('change', () => { state.gallery = picker.value; loadGalleryPage(1); });
   $('#gallery-refresh').addEventListener('click', () => loadGalleryPage(1));
   $('#gallery-q').addEventListener('keydown', (event) => { if (event.key === 'Enter') loadGalleryPage(1); });
+  const importButton = $('#gallery-import');
+  if (importButton) importButton.addEventListener('click', openGalleryImport);
   loadGalleryPage(1);
+}
+
+function openGalleryImport() {
+  openModal('导入影像图库', `
+    <form id="gallery-import-form" style="max-width:560px">
+      <div class="page-note" style="margin-bottom:14px">${icon('alert')}
+        ZIP 内仅接受 JPG/PNG/BMP 影像，单次至少 5 张（引擎检索下限）、最多 500 张；
+        归档路径穿越、符号链接、重复文件名/重复影像与超限文件。
+        导入完成后生成独立图库版本，不覆盖现有图库。</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label class="field"><span>图库 ID（可留空自动生成）</span>
+          <input id="import-gallery-id" placeholder="gv-import-20261207" pattern="[a-z][a-z0-9-]{2,39}">
+        </label>
+        <label class="field"><span>可见性</span>
+          <select id="import-visibility">
+            <option value="private">本地私有</option>
+            <option value="public">公网演示（合成/授权影像）</option>
+          </select>
+        </label>
+      </div>
+      <label class="field" style="margin-top:12px"><span>备注（来源/批次）</span>
+        <input id="import-note" placeholder="例如：2026-12-07 航拍样例批次">
+      </label>
+      <label class="field" style="margin-top:12px"><span>影像 ZIP</span>
+        <input type="file" id="import-zip" accept=".zip" required>
+      </label>
+      <p id="gallery-import-status" class="form-error" style="margin-top:10px"></p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn btn-primary" type="submit" id="gallery-import-submit">${icon('upload')}开始导入</button>
+        <button class="btn" type="button" data-action="modal-close">取消</button>
+      </div>
+    </form>`);
+  $('#gallery-import-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const fileInput = $('#import-zip');
+    const file = fileInput.files && fileInput.files[0];
+    const statusBox = $('#gallery-import-status');
+    const button = $('#gallery-import-submit');
+    if (!file) { statusBox.textContent = '请选择 ZIP 文件'; return; }
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span>校验并导入';
+    statusBox.textContent = '正在校验 ZIP 与逐张影像，请勿关闭窗口…';
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('gallery_id', $('#import-gallery-id').value.trim());
+      form.append('note', $('#import-note').value.trim());
+      form.append('visibility', $('#import-visibility').value);
+      const created = await api('/api/gallery/import', { method: 'POST', body: form });
+      closeModal();
+      toast(`图库 ${created.gallery_id} 导入完成：${created.image_count} 张`);
+      state.galleries = [];
+      const versions = await loadGalleries();
+      if (versions.some((item) => item.gallery_id === created.gallery_id)) {
+        state.gallery = created.gallery_id;
+      }
+      renderGallery();
+    } catch (error) {
+      statusBox.textContent = error.message;
+      button.disabled = false;
+      button.innerHTML = `${icon('upload')}开始导入`;
+    }
+  });
 }
 
 async function loadGalleryPage(page) {
@@ -1324,8 +1395,16 @@ async function downloadReport(kind, button) {
 
 async function renderConsole() {
   const view = $('#view');
+  if (state.user.role !== 'admin' || state.publicMode) {
+    view.innerHTML = `<div class="page"><div class="empty">${icon('shield')}
+      <h3>需要管理员权限</h3><p>运行控制台、账号管理与操作日志仅对本地管理员开放。</p></div></div>`;
+    return;
+  }
   view.innerHTML = loading('读取运行状态');
-  const [system, logs] = await Promise.all([api('/api/system'), api('/api/logs?limit=120')]);
+  const [system, logs, usersData] = await Promise.all([
+    api('/api/system'), api('/api/logs?limit=120'),
+    api('/api/users').catch(() => ({ users: [] })),
+  ]);
   if (state.route !== 'console') return;
   state.worker = system.worker;
   updateStatusbar();
@@ -1334,10 +1413,24 @@ async function renderConsole() {
   const events = (logs.events || []).length ? logs.events.map((event) => `
     <div class="log-line"><span class="log-time">${fmtTime(event.ts)}</span><span class="log-user">${esc(event.username || '—')}</span><span class="log-detail">${esc(event.action)} · ${esc(event.detail || '')}</span></div>`).join('')
     : '<div class="log-line"><span class="log-time">—</span><span class="log-user">—</span><span class="log-detail">暂无操作日志</span></div>';
+  const users = usersData.users || [];
+  const accountRows = users.length ? users.map((account) => `
+    <tr>
+      <td class="num">${account.id}</td>
+      <td class="mono">${esc(account.username)}</td>
+      <td>${esc(account.display_name || '—')}</td>
+      <td>${account.role === 'admin' ? '<span class="tag tag-accent">管理员</span>' : '<span class="tag">操作员</span>'}</td>
+      <td>${account.is_active ? '<span class="tag tag-ok">启用</span>' : '<span class="tag tag-danger">已停用</span>'}</td>
+      <td class="num">${account.last_login_at ? fmtTime(account.last_login_at) : '—'}</td>
+      <td class="nowrap">
+        <button class="btn btn-sm" data-user-toggle="${account.id}" ${account.id === state.user.id ? 'disabled' : ''}>${account.is_active ? '停用' : '启用'}</button>
+        <button class="btn btn-sm" data-user-reset="${account.id}" data-username="${esc(account.username)}">重置口令</button>
+      </td>
+    </tr>`).join('') : '<tr class="empty-row"><td colspan="7">暂无账号</td></tr>';
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>运行控制台</h1><p>服务、Worker、引擎参数与操作日志；仅管理员可查看。</p></div>
+      <div><h1>运行控制台</h1><p>服务、Worker、账号权限与操作日志；仅管理员可查看。</p></div>
       <div class="actions"><span class="tag">${app.public_mode ? '公网请求' : '本地请求'}</span></div>
     </div>
     <div class="console-grid">
@@ -1358,8 +1451,9 @@ async function renderConsole() {
           <dl class="kv">
             <dt>数据目录</dt><dd>${esc(system.storage.data_root)}</dd>
             <dt>数据库</dt><dd>${esc(system.storage.db)}</dd>
-            <dt>上传上限</dt><dd>${system.limits.max_upload_mb} MB / 张</dd>
+            <dt>单图上限</dt><dd>${system.limits.max_upload_mb} MB</dd>
             <dt>批量上限</dt><dd>${system.limits.max_batch_zip_mb} MB / ${system.limits.max_batch_items} 条</dd>
+            <dt>图库导入</dt><dd>单次 ${system.limits.max_gallery_images} 张 / ZIP ${system.limits.max_gallery_zip_mb} MB</dd>
             <dt>引擎超时</dt><dd>${system.limits.engine_timeout_seconds} 秒</dd>
           </dl>
           <div class="page-note" style="margin-top:12px">${icon('alert')}${esc(system.storage.note)}</div>
@@ -1383,6 +1477,16 @@ async function renderConsole() {
       </section>
     </div>
     <section class="panel">
+      <div class="panel-head">
+        <h2>${icon('user')}账号管理</h2>
+        <div class="actions"><button class="btn btn-sm btn-primary" id="create-account">${icon('user')}新建账号</button></div>
+      </div>
+      <table class="data account-table">
+        <thead><tr><th>ID</th><th>账号</th><th>显示名</th><th>角色</th><th>状态</th><th>最近登录</th><th>操作</th></tr></thead>
+        <tbody>${accountRows}</tbody>
+      </table>
+    </section>
+    <section class="panel">
       <div class="panel-head"><h2>${icon('terminal')}操作日志</h2><span class="tag">最近 ${logs.events.length} 条</span></div>
       <div class="log-list">${events}</div>
     </section>
@@ -1396,6 +1500,83 @@ async function renderConsole() {
       toast('口令已更新');
       $('#old-password').value = ''; $('#new-password').value = '';
     } catch (error) { toast(error.message, 'error'); }
+  });
+  $('#create-account').addEventListener('click', openCreateAccount);
+  $$('[data-user-toggle]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await api(`/api/users/${button.dataset.userToggle}/toggle`, { method: 'PUT', body: {} });
+        toast('账号状态已更新');
+        renderConsole();
+      } catch (error) { toast(error.message, 'error'); }
+    });
+  });
+  $$('[data-user-reset]').forEach((button) => {
+    button.addEventListener('click', () => openResetPassword(button.dataset.userReset, button.dataset.username));
+  });
+}
+
+function openCreateAccount() {
+  openModal('新建账号', `
+    <form id="create-account-form" style="max-width:460px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label class="field"><span>账号</span><input id="new-username" required pattern="[A-Za-z0-9_.-]{3,32}" placeholder="operator01"></label>
+        <label class="field"><span>显示名</span><input id="new-display" placeholder="航测操作员"></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+        <label class="field"><span>角色</span><select id="new-role"><option value="operator">操作员</option><option value="admin">管理员</option></select></label>
+        <label class="field"><span>初始口令（≥10 位）</span><input id="new-password-account" type="password" minlength="10" required></label>
+      </div>
+      <p id="create-account-status" class="form-error"></p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn btn-primary" type="submit" id="create-account-submit">创建账号</button>
+        <button class="btn" type="button" data-action="modal-close">取消</button>
+      </div>
+    </form>`);
+  $('#create-account-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('#create-account-submit');
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span>创建中';
+    try {
+      await api('/api/users', { method: 'POST', body: {
+        username: $('#new-username').value.trim(),
+        display_name: $('#new-display').value.trim(),
+        role: $('#new-role').value,
+        password: $('#new-password-account').value,
+      } });
+      closeModal();
+      toast('账号已创建');
+      renderConsole();
+    } catch (error) {
+      $('#create-account-status').textContent = error.message;
+      button.disabled = false;
+      button.innerHTML = '创建账号';
+    }
+  });
+}
+
+function openResetPassword(userId, username) {
+  openModal(`重置口令 · ${username}`, `
+    <form id="reset-password-form" style="max-width:420px">
+      <label class="field"><span>新口令（≥10 位）</span><input id="reset-password-input" type="password" minlength="10" required></label>
+      <p id="reset-password-status" class="form-error"></p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button class="btn btn-primary" type="submit" id="reset-password-submit">保存新口令</button>
+        <button class="btn" type="button" data-action="modal-close">取消</button>
+      </div>
+    </form>`);
+  $('#reset-password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      await api(`/api/users/${userId}/reset-password`, { method: 'POST', body: {
+        password: $('#reset-password-input').value,
+      } });
+      closeModal();
+      toast('口令已重置');
+    } catch (error) {
+      $('#reset-password-status').textContent = error.message;
+    }
   });
 }
 
@@ -1415,6 +1596,7 @@ async function handleLogin(event) {
     } });
     state.user = data.user;
     state.csrf = data.csrf;
+    state.publicMode = Boolean(data.public_mode);
     showApp();
     if (!location.hash) location.hash = '#/dashboard';
     await routeFromHash();
@@ -1467,6 +1649,7 @@ async function boot() {
     const data = await api('/api/auth/me');
     state.user = data.user;
     state.csrf = data.csrf;
+    state.publicMode = Boolean(data.public_mode);
     showApp();
     if (!location.hash) location.hash = '#/dashboard';
     await routeFromHash();

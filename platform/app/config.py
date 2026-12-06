@@ -40,6 +40,9 @@ MAX_UPLOAD_MB = int(os.environ.get("QIYUAN_MAX_UPLOAD_MB", "8"))
 MAX_BATCH_ZIP_MB = int(os.environ.get("QIYUAN_MAX_BATCH_ZIP_MB", "512"))
 MAX_BATCH_ITEMS = int(os.environ.get("QIYUAN_MAX_BATCH_ITEMS", "200"))
 MAX_IMAGE_PIXELS = int(os.environ.get("QIYUAN_MAX_IMAGE_PIXELS", str(80_000_000)))
+MAX_GALLERY_ZIP_MB = int(os.environ.get("QIYUAN_MAX_GALLERY_ZIP_MB", "1024"))
+MAX_GALLERY_IMAGES = int(os.environ.get("QIYUAN_MAX_GALLERY_IMAGES", "500"))
+MAX_GALLERY_IMAGE_MB = int(os.environ.get("QIYUAN_MAX_GALLERY_IMAGE_MB", "20"))
 
 # Fixed engine invocation parameters. The web layer can never override these,
 # and the worker passes exactly this dict to run.py.
