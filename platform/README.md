@@ -104,8 +104,8 @@ python run.py --input <任务目录> --output <任务目录>/pred.json \
 - [数据清单](docs/数据清单.md)
 - [已知限制与下一步](docs/已知限制与下一步.md)
 - [软著材料进度](docs/软著材料进度.md)
-- 截图（真实页面）：`D:\AI_Management\data\qiyuan-uav\reports\screenshots\final-20261207-010638`
-- 公网截图：`D:\AI_Management\data\qiyuan-uav\reports\screenshots\public-20261207-010710`
+- 截图（真实页面）：`D:\AI_Management\data\qiyuan-uav\reports\screenshots\final2-20261207-010938`
+- 公网截图：`D:\AI_Management\data\qiyuan-uav\reports\screenshots\public2-20261207-011007`
 - CLI/Web 对照：`D:\AI_Management\data\qiyuan-uav\reports\cli_web_compare.json`
 - 精度评测：`D:\AI_Management\data\qiyuan-uav\reports\accuracy_latest.json`
 
