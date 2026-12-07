@@ -599,6 +599,23 @@ def main():
     parser.add_argument("--model-profile", choices=("dino", "dino-sift", "loftr", "both"),
                         default=os.environ.get("QIYUAN_MODEL_PROFILE", "dino-sift"))
     parser.add_argument("--model-device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    parser.add_argument("--patch-descriptor", type=Path,
+                        default=os.environ.get("QIYUAN_PATCH_DESCRIPTOR"),
+                        help="exp13-B 图块描述子权重；给出后才会启用 B 补充阶段")
+    parser.add_argument("--patch-new-sources", type=int, choices=range(0, 4),
+                        default=int(os.environ.get("QIYUAN_PATCH_NEW_SOURCES", "3")),
+                        help="每个低置信查询最多尝试的 B 新来源数")
+    parser.add_argument("--patch-gate-score", type=float, default=0.93,
+                        help="grounding 分数不低于该值的查询不进入 B 阶段")
+    parser.add_argument("--patch-gate-inliers", type=int, default=5,
+                        help="RootSIFT 首个几何匹配内点数达到该值的查询不进入 B 阶段")
+    parser.add_argument("--patch-cap-seconds", type=float, default=600.0,
+                        help="B 阶段自身的时间上限")
+    parser.add_argument("--patch-device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
+    parser.add_argument("--lightglue-reserve-seconds", type=float, default=420.0,
+                        help="为 LightGlue 复核预留的时间，B 阶段不得占用")
+    parser.add_argument("--patch-min-window-seconds", type=float, default=120.0,
+                        help="共享 deadline 下为 B 阶段保留的最小窗口，RootSIFT 上限据此收紧")
     parser.add_argument("--diagnostics", type=Path)
     args, _ = parser.parse_known_args()
 
@@ -606,11 +623,15 @@ def main():
     output = args.output or (args.paths[1] if len(args.paths) > 1 else Path("/output_path/pred.json"))
     root = root.resolve()
     print(f"Input: {root}\nOutput: {output}", flush=True)
+    print(f"Config: sparse={args.sparse_retrieval} workers={args.sparse_workers} "
+          f"lightglue={args.lightglue_dir} candidates={args.lightglue_candidates} "
+          f"patch={args.patch_descriptor} new_sources={args.patch_new_sources} "
+          f"min_window={args.patch_min_window_seconds} budget={args.budget_seconds}", flush=True)
 
     images = []
     queries = []
     start = time.monotonic()
-    diagnostics = {} if args.diagnostics or args.lightglue_dir else None
+    diagnostics = {} if (args.diagnostics or args.lightglue_dir or args.patch_descriptor) else None
     model_hints = [] if args.sparse_retrieval or args.model_dir or diagnostics is not None else None
     multi_view = args.sparse_retrieval == 3
     unreadable_queries = set()
@@ -684,6 +705,7 @@ def main():
     write_predictions(output, predictions)
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
     sparse_deadline = deadline
+    lightglue_reserve, patch_min_window = 0.0, 0.0
     if args.lightglue_dir and args.budget_seconds > 0:
         # RootSIFT now owns most of the budget: the anchor+coarse stage has been
         # cut short, so start sparse retrieval as soon as the baseline returns and
@@ -691,6 +713,18 @@ def main():
         # the time it needs to cover the full gallery for every anchor-miss query.
         sparse_share = 0.92 if multi_view else 0.8
         sparse_deadline = start + max(baseline_budget, args.budget_seconds * sparse_share)
+        if args.patch_descriptor and args.patch_new_sources > 0:
+            # B 阶段与 LightGlue 共享同一条 deadline：先给 LightGlue 留复核时间，再给 B
+            # 留一个明确的最小窗口，RootSIFT 的上限据此收紧。否则最耗时的输入会让
+            # RootSIFT 吃掉全部 0.92 份额，B 一帧都扫不到（0.92×3300=3036s > 2880s）。
+            lightglue_reserve = min(args.lightglue_reserve_seconds, 0.5 * args.budget_seconds)
+            patch_min_window = min(args.patch_min_window_seconds, 0.25 * args.budget_seconds)
+            sparse_deadline = max(baseline_budget,
+                                  min(sparse_deadline,
+                                      deadline - lightglue_reserve - patch_min_window))
+            print(f"Budget plan: RootSIFT until {sparse_deadline - start:.0f}s, "
+                  f"B window >= {patch_min_window:.0f}s, LightGlue reserve "
+                  f"{lightglue_reserve:.0f}s, total {args.budget_seconds:.0f}s", flush=True)
     if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
         try:
             from sparse_retrieval import retrieve_sparse
@@ -703,6 +737,8 @@ def main():
         except Exception:
             traceback.print_exc()
             print("RootSIFT pass failed; baseline predictions are available", flush=True)
+    elif args.sparse_retrieval:
+        print(f"RootSIFT skipped: hints {len(model_hints or [])}/{len(queries)}", flush=True)
     if diagnostics is not None:
         diagnostics["unreadable_queries"] = list(unreadable_queries)
         diagnostics["baseline_candidates"] = [
@@ -713,6 +749,48 @@ def main():
                            for index, (x, y) in seeds.items()]}
             for row, (exact, seeds) in zip(queries, model_hints)
         ]
+    if args.patch_descriptor and args.patch_new_sources > 0 and diagnostics is not None:
+        # B 阶段夹在 RootSIFT 与 LightGlue 之间：RootSIFT 已给出低置信口径，LightGlue
+        # 的复核时间先预留出来，剩下的时间才给 B。B 只产出提案（种子），采纳与改写
+        # 完全由 LightGlue 的 fit_geometry 决定，因此没有 LightGlue 时 B 不起作用。
+        now = time.monotonic()
+        patch_deadline = deadline
+        if args.budget_seconds > 0:
+            # 预留不得超过总预算的一半，否则小预算冒烟时 B 阶段永远没有窗口。
+            reserve = lightglue_reserve or min(args.lightglue_reserve_seconds,
+                                               0.5 * args.budget_seconds)
+            patch_deadline = min(deadline - reserve, now + args.patch_cap_seconds)
+        if not args.lightglue_dir:
+            print("Patch descriptor skipped: no LightGlue pass to verify its proposals",
+                  flush=True)
+            diagnostics["patch_supplement"] = {
+                "ran": False, "reason": "no_lightglue", "proposals": 0,
+                "checkpoint": str(args.patch_descriptor), "queries": []}
+        elif patch_deadline <= now:
+            print("Patch descriptor skipped: no window left under the shared deadline",
+                  flush=True)
+            diagnostics["patch_supplement"] = {
+                "ran": False, "reason": "no_window", "proposals": 0,
+                "checkpoint": str(args.patch_descriptor), "queries": []}
+        else:
+            try:
+                from patch_supplement import export_seeds, supplement
+
+                proposals, patch_stats = supplement(
+                    images, queries, read_gallery, read_patch, predictions, diagnostics,
+                    args.patch_descriptor, args.patch_device,
+                    args.patch_new_sources, args.patch_gate_score, args.patch_gate_inliers,
+                    patch_deadline, patch_min_window, start,
+                )
+                patch_stats["seeds_added"] = export_seeds(diagnostics, proposals)
+                patch_stats["reason"] = None if patch_stats.get("ran") else "no_active_query"
+                diagnostics["patch_supplement"] = patch_stats
+                print(f"Patch seeds -> LightGlue: {patch_stats['seeds_added']} seeds on "
+                      f"{patch_stats['proposed_queries']} queries queued for geometry",
+                      flush=True)
+            except Exception:
+                traceback.print_exc()
+                print("Patch descriptor stage failed; previous predictions are kept", flush=True)
     if args.lightglue_dir and model_hints and len(model_hints) == len(queries):
         if time.monotonic() < deadline:
             try:

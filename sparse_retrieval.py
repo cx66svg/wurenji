@@ -42,6 +42,10 @@ def tiled_features(gray, detector, deadline):
             if min(right - left, bottom - top) < 16:
                 continue
             xy, root = features(gray[top:bottom, left:right], detector, scale)
+            if xy.size == 0:
+                # OpenCV 4.x 在无特征时返回 (0,2)，5.x 返回 (0,)，后者不能与偏移量相加。
+                # 两种情况都没有可用点，直接跳过即可；对容器内 4.13 的行为没有任何改变。
+                continue
             xy += (left, top)
             inside = ((xy[:, 0] >= x) & (xy[:, 0] < x + side) &
                       (xy[:, 1] >= y) & (xy[:, 1] < y + side))

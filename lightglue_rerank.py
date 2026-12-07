@@ -80,14 +80,21 @@ def plan_pairs(queries, grouped, diagnostics, candidate_limit):
         eligible += 1
         seeds = {image_id: (x, y) for image_id, x, y in base["locations"]}
         seeds.update({image_id: (x, y) for image_id, x, y, _ in fits})
+        # exp13-B 提案：只作为**额外**来源追加在原候选之后，不挤掉 R9 自己的候选。
+        # 它们的种子来自 B 的密集扫描、不在 R9 的 ranking 里，所以下面 in_ranking 为假，
+        # fit_geometry 会用更严的 minimum 内点门槛复核。
+        patch_seeds = [(image_id, int(x), int(y)) for image_id, x, y in base.get("patch_seeds", ())]
+        patch_ids = [image_id for image_id, _, _ in patch_seeds if image_id not in seeds]
         ranking = grouped[qid]["retrieval"]["ranking"]
         sparse_ids = [image_id for image_id, _, _, _ in fits]
         mirrored_ids = set(sparse_row.get("mirrored_ids", ()))
         candidates = list(dict.fromkeys([*ranking, *sparse_ids, *seeds]))[:candidate_limit]
+        candidates += [image_id for image_id in patch_ids if image_id not in candidates]
+        seeds.update({image_id: (x, y) for image_id, x, y in patch_seeds if image_id not in seeds})
         for image_id in candidates:
             if image_id in seeds:
                 by_image[image_id].append((query, seeds[image_id], image_id in ranking,
-                                           image_id in mirrored_ids))
+                                           image_id in mirrored_ids, image_id in patch_ids))
     return by_image, eligible
 
 
@@ -107,13 +114,18 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
     for row in baseline:
         grouped[row["query_id"]][row["type"]] = row.copy()
     plans, eligible = plan_pairs(queries, grouped, diagnostics, candidate_limit)
-    pending = Counter(query["query_id"] for pairs in plans.values() for query, _, _, _ in pairs)
+    pending = Counter(query["query_id"] for pairs in plans.values() for query, _, _, _, _ in pairs)
     planned = sum(pending.values())
+    planned_patch = sum(1 for pairs in plans.values() for _, _, _, _, from_patch in pairs if from_patch)
     stats = {"eligible_queries": eligible, "planned_pairs": planned, "model_pairs": 0,
-             "accepted_queries": 0, "accepted_pairs": 0, "attempted_candidates": 0}
+             "accepted_queries": 0, "accepted_pairs": 0, "attempted_candidates": 0,
+             "patch_pairs": planned_patch, "patch_model_pairs": 0,
+             "patch_accepted_pairs": 0, "patch_accepted_queries": 0, "patch_rewrites": []}
     if not planned or time.monotonic() >= deadline:
         return baseline, {**stats, "seconds": time.monotonic() - started}
-    print(f"LightGlue planning {planned} pairs for {eligible} eligible queries", flush=True)
+    print(f"LightGlue planning {planned} pairs for {eligible} eligible queries"
+          f"{f', {planned_patch} of them from exp13-B seeds' if planned_patch else ''}",
+          flush=True)
     cv.setNumThreads(2)
     cv.setRNGSeed(20261203)
     torch.set_num_threads(min(torch.get_num_threads(), 4))
@@ -133,7 +145,7 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
             continue
         gray = cv.cvtColor(color, cv.COLOR_BGR2GRAY)
         height, width = gray.shape
-        for query, seed, in_ranking, mirrored in pairs:
+        for query, seed, in_ranking, mirrored, from_patch in pairs:
             if time.monotonic() >= deadline:
                 break
             qid = query["query_id"]
@@ -159,6 +171,8 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
             if gallery is None:
                 continue
             stats["model_pairs"] += 1
+            if from_patch:
+                stats["patch_model_pairs"] += 1
             if stats["model_pairs"] % 100 == 0:
                 print(f"LightGlue pairs evaluated: {stats['model_pairs']}", flush=True)
             output = matcher({"image0": patch[0], "image1": gallery[0]})
@@ -173,16 +187,24 @@ def rerank(images, queries, baseline, diagnostics, source, weights, device_name,
                                     minimum=5 if in_ranking else 6)
             if geometry is not None:
                 confidence, x, y = geometry
-                fits[qid].append((confidence, image_id, x, y))
+                fits[qid].append((confidence, image_id, x, y, from_patch))
     for qid, candidates in fits.items():
         if pending[qid]:
             continue
         result = grouped[qid]
-        score, image_id, x, y = max(candidates, key=lambda value: value[0])
+        score, image_id, x, y, from_patch = max(candidates, key=lambda value: value[0])
+        previous = result["grounding"]["image_id"]
         ranking = result["retrieval"]["ranking"]
         result["retrieval"]["ranking"] = [image_id, *(value for value in ranking if value != image_id)][:5]
         result["grounding"].update(image_id=image_id, bbox=[x, y, PATCH_SIZE, PATCH_SIZE], score=score)
         stats["accepted_queries"] += 1
         stats["accepted_pairs"] += len(candidates)
+        stats["patch_accepted_pairs"] += sum(1 for value in candidates if value[4])
+        if from_patch:
+            stats["patch_accepted_queries"] += 1
+            stats["patch_rewrites"].append({"query_id": qid, "from": previous, "to": image_id,
+                                            "confidence": round(score, 4)})
+            print(f"LightGlue B-seed accept: query {qid} {previous} -> {image_id} "
+                  f"confidence {score:.4f}", flush=True)
     output = [grouped[row["query_id"]][row["type"]] for row in baseline]
     return output, {**stats, "seconds": time.monotonic() - started}

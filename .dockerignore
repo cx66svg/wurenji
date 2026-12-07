@@ -1,7 +1,9 @@
 **
 !Dockerfile
+!Dockerfile.match
 !requirements.txt
 !run.py
+!run_match.py
 !Dockerfile.gpu
 !Dockerfile.r9
 !visual_retrieval.py

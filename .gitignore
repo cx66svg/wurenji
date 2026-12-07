@@ -1,5 +1,6 @@
 .venv/
 .qiyuan/
+.workbuddy/
 __pycache__/
 *.pyc
 
