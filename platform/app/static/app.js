@@ -286,7 +286,7 @@ async function renderWorkstation() {
     state.gallery = preferred ? preferred.gallery_id : '';
   }
   const options = versions.map((item) =>
-    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 公网演示' : ''}</option>`).join('');
+    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 公网' : ''}</option>`).join('');
   view.innerHTML = `
   <div class="ws">
     <section class="ws-col ws-left">
