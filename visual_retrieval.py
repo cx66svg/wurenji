@@ -34,12 +34,14 @@ def clamp_origin(x, y, width, height):
 
 
 class DinoRetriever:
-    def __init__(self, directory, device, max_side=1008, candidates=CANDIDATES, half=False):
+    def __init__(self, directory, device, max_side=1008, candidates=CANDIDATES, half=False,
+                 spatial=False):
         from transformers import Dinov2Model
 
         self.device = device
         self.max_side = max_side
         self.candidates = candidates
+        self.spatial = spatial
         self.dtype = torch.float16 if half else torch.float32
         self.encoder = Dinov2Model.from_pretrained(
             directory, local_files_only=True, use_safetensors=True, dtype=self.dtype,
@@ -62,14 +64,28 @@ class DinoRetriever:
         return F.normalize(grid.float(), dim=1)
 
     def query_features(self, patches):
-        side = 4 * self.patch_size
+        side = (8 if self.spatial else 4) * self.patch_size
         descriptors = []
         for start in range(0, len(patches), 32):
             tiles = [cv.resize(patch, (side, side), interpolation=cv.INTER_AREA)
                      for patch in patches[start:start + 32]]
             tokens = self.tokens(tiles)
-            descriptors.append(F.normalize(tokens.mean(dim=(2, 3)), dim=1))
+            if self.spatial:
+                descriptors.append(self.spatial_features(tokens, tokens.shape[-1]))
+            else:
+                descriptors.append(F.normalize(tokens.mean(dim=(2, 3)), dim=1))
         return torch.cat(descriptors)
+
+    def spatial_features(self, tokens, window):
+        global_pool = F.avg_pool2d(tokens, window, stride=1)
+        quadrants = F.avg_pool2d(tokens, window // 2, stride=1)
+        step = window // 2
+        height, width = global_pool.shape[-2:]
+        grid = [F.normalize(global_pool, dim=1) * math.sqrt(0.65)]
+        for y, x in ((0, 0), (0, step), (step, 0), (step, step)):
+            part = quadrants[..., y:y + height, x:x + width]
+            grid.append(F.normalize(part, dim=1) * math.sqrt(0.35 / 4))
+        return torch.cat(grid, dim=1).permute(0, 2, 3, 1).flatten(0, 2).to(self.dtype)
 
     def starts(self, length):
         border = length - self.tile
@@ -96,11 +112,16 @@ class DinoRetriever:
             origins_batch = np.asarray(origins[start:start + batch_size])
             tiles = [scaled[y:y + self.tile, x:x + self.tile] for x, y in origins_batch]
             tokens = self.tokens(tiles)
-            for window in (2, 4):
-                vectors = F.avg_pool2d(tokens, window, stride=1)
-                grid_height, grid_width = vectors.shape[-2:]
-                vectors = vectors.permute(0, 2, 3, 1).reshape(-1, tokens.shape[1])
-                vectors = F.normalize(vectors, dim=1)
+            for window in ((2, 4, 6) if self.spatial else (2, 4)):
+                if self.spatial:
+                    vectors = self.spatial_features(tokens, window)
+                    grid_height = tokens.shape[-2] - window + 1
+                    grid_width = tokens.shape[-1] - window + 1
+                else:
+                    vectors = F.avg_pool2d(tokens, window, stride=1)
+                    grid_height, grid_width = vectors.shape[-2:]
+                    vectors = vectors.permute(0, 2, 3, 1).reshape(-1, tokens.shape[1])
+                    vectors = F.normalize(vectors, dim=1)
                 yy, xx = np.indices((grid_height, grid_width))
                 positions = origins_batch[:, None, :] + (np.stack((xx.ravel(), yy.ravel()), axis=1)
                                                          + window / 2) * self.patch_size
@@ -108,7 +129,7 @@ class DinoRetriever:
                 similarities = descriptors @ vectors.T
                 similarities.masked_fill_(~torch.from_numpy(valid).to(self.device), -torch.inf)
                 values, offsets = similarities.max(dim=1)
-                values, offsets = values.cpu().numpy(), offsets.cpu().numpy()
+                values, offsets = values.float().cpu().numpy(), offsets.cpu().numpy()
                 changed = values > scores
                 centers[changed] = positions.reshape(-1, 2)[offsets[changed]]
                 scores[changed] = values[changed]
@@ -131,6 +152,8 @@ class DinoRetriever:
             if min(height, width) < PATCH_SIZE:
                 continue
             scores, origins = self.match_image(pixels, descriptors, deadline)
+            if self.spatial and time.monotonic() >= deadline:
+                break
             for score, (x, y), heap in zip(scores, origins, heaps):
                 if not math.isfinite(score):
                     continue
@@ -259,11 +282,27 @@ class SparseMatcher:
 
 def improve_predictions(images, queries, read_image, read_patch, baseline, hints, model_dir,
                         profile, device_name, deadline, diagnostics=None):
-    active = [index for index, (exact, _) in enumerate(hints)
-              if not exact and baseline[2 * index + 1]["score"] < PRESERVE_NCC]
-    if not active or time.monotonic() >= deadline:
+    r10 = profile.startswith("r10-")
+    if r10:
+        active = [index for index, (exact, _) in enumerate(hints) if len(exact) != 1]
+        profile = profile.removeprefix("r10-")
+    else:
+        active = [index for index, (exact, _) in enumerate(hints)
+                  if not exact and baseline[2 * index + 1]["score"] < PRESERVE_NCC]
+    if diagnostics is None:
+        diagnostics = {}
+    diagnostics.update(active_queries=len(active),
+                       model_profile=f"r10-{profile}" if r10 else profile)
+    if not active:
+        diagnostics["model_status"] = "no_active_queries"
+        return baseline
+    if time.monotonic() >= deadline:
+        diagnostics["model_status"] = "deadline_before_model"
         return baseline
     device = device_for(device_name)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but no GPU is available")
+    diagnostics.update(model_device=device.type, model_status="completed")
     if device.type == "cpu":
         torch.set_num_threads(min(torch.get_num_threads(), 4))
     started = time.monotonic()
@@ -274,25 +313,31 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
     dino_hits = {}
     if profile in ("dino", "dino-sift", "both"):
         retrieve_until = deadline
-        if profile != "dino":
+        if r10 or profile != "dino":
             now = time.monotonic()
-            share = 0.60 if profile == "both" else 0.80
+            share = 0.56 if r10 else (0.60 if profile == "both" else 0.80)
             retrieve_until = now + (deadline - now) * share
-        retriever = DinoRetriever(model_dir / "dinov2", device)
-        hits = retriever.retrieve(images, list(patches.values()), read_image, retrieve_until)
+        retriever = DinoRetriever(
+            model_dir / ("dinov2-large" if r10 else "dinov2"), device,
+            candidates=32 if r10 else CANDIDATES, half=r10 and device.type == "cuda", spatial=r10,
+        )
+        hits = retriever.retrieve(images, list(patches.values()), read_image, retrieve_until, diagnostics)
         dino_hits = dict(zip(active, hits))
-        if diagnostics is not None:
-            diagnostics["dino_candidates"] = [
-                {"query_id": queries[index]["query_id"],
-                 "image_ids": [images[image_index]["image_id"] for image_index, _, _ in candidates]}
-                for index, candidates in dino_hits.items()
-            ]
+        diagnostics["dino_candidates"] = [
+            {"query_id": queries[index]["query_id"],
+             "image_ids": [images[image_index]["image_id"] for image_index, _, _ in candidates]}
+            for index, candidates in dino_hits.items()
+        ]
+        if r10 and diagnostics["encoded_gallery_images"] != len(images):
+            diagnostics["model_status"] = "incomplete_gallery"
+            dino_hits.clear()
         del retriever
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
     plans = defaultdict(list)
     fusion = {}
+    diagnostics["model_candidates"] = []
     image_indices = {image["image_id"]: index for index, image in enumerate(images)}
     for index in active:
         seeds = hints[index][1]
@@ -306,7 +351,17 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
         for rank, image_index in enumerate(dino):
             votes[image_index] += 0.55 / (3 + rank)
         fusion[index] = votes
-        order = sorted(votes, key=votes.get, reverse=True)[:CANDIDATES]
+        order = sorted(votes, key=votes.get, reverse=True)
+        if r10 and dino:
+            # Keep coverage from both retrievers before geometry can reject candidates.
+            protected = [*list(dino)[:12], *baseline_order[:4]]
+            order = list(dict.fromkeys([*protected, *order]))[:16]
+            order.sort(key=votes.get, reverse=True)
+        else:
+            order = order[:CANDIDATES]
+        diagnostics["model_candidates"].append(
+            {"query_id": queries[index]["query_id"],
+             "image_ids": [images[image_index]["image_id"] for image_index in order]})
         for image_index in order:
             positions = []
             if image_index in seeds:
@@ -319,8 +374,10 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
 
     matcher = None
     if profile in ("loftr", "both") and plans and time.monotonic() < deadline:
+        print("Loading EfficientLoFTR for local geometry", flush=True)
         matcher = GeometryMatcher(model_dir / "efficientloftr", device)
-    sparse = SparseMatcher(gray_patches) if profile in ("dino-sift", "both") and plans else None
+    use_sparse = profile == "dino-sift" or (profile == "both" and not r10)
+    sparse = SparseMatcher(gray_patches) if use_sparse and plans else None
     result = defaultdict(list)
     pair_count = 0
     sparse_hits = 0
@@ -353,9 +410,14 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
                     learned = matcher.locate(patch, image, x, y)
                 except (RuntimeError, NotImplementedError) as error:
                     print(f"EfficientLoFTR stopped: {error}", flush=True)
+                    diagnostics["model_error"] = str(error)
                     matcher = None
                 learned_hits += int(learned is not None)
+                if pair_count % 250 == 0:
+                    print(f"EfficientLoFTR: {pair_count} pairs, {learned_hits} accepted, "
+                          f"{time.monotonic() - started:.1f}s in model pass", flush=True)
             has_geometry = learned is not None
+            confidence = 0.0
             if learned:
                 confidence, x, y = learned
                 # A near-exact pixel match can sharpen the estimated geometry.
@@ -366,7 +428,11 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
             else:
                 score = max(0.0, float(ncc))
             rank = fusion[index][image_index] + 0.15 * max(0.0, float(ncc))
-            result[index].append((has_geometry, score if has_geometry else rank,
+            if r10:
+                match_rank = rank + 0.18 * max(0.0, float(ncc)) + 0.55 * confidence
+            else:
+                match_rank = score if has_geometry else rank
+            result[index].append((has_geometry, match_rank,
                                   rank, image_index, score, x, y))
 
     predictions = list(baseline)
@@ -376,7 +442,10 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
             continue
         if not any(row[0] for row in rows) and not dino_hits.get(index):
             continue
-        rows.sort(reverse=True)
+        if r10:
+            rows.sort(key=lambda row: (row[1], row[2], -row[3]), reverse=True)
+        else:
+            rows.sort(reverse=True)
         _, _, _, best, score, x, y = rows[0]
         ranking = [images[row[3]]["image_id"] for row in rows]
         ranking = list(dict.fromkeys([*ranking, *baseline[2 * index]["ranking"]]))[:5]
@@ -389,8 +458,14 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
     print(f"Model pass {profile}: {updates}/{len(active)} queries updated, "
           f"{sparse_hits} SIFT matches, {learned_hits}/{pair_count} EfficientLoFTR matches, "
           f"{time.monotonic() - started:.1f}s", flush=True)
-    if diagnostics is not None:
-        diagnostics.update(model_profile=profile, updated_queries=updates,
-                           sift_matches=sparse_hits, loftr_matches=learned_hits,
-                           geometry_pairs=pair_count, model_seconds=time.monotonic() - started)
+    planned = sum(map(len, plans.values()))
+    scored = sum(map(len, result.values()))
+    if diagnostics["model_status"] == "completed" and (scored < planned or not scored):
+        diagnostics["model_status"] = "partial_plan" if scored else "no_candidates_scored"
+    diagnostics.update(updated_queries=updates, sift_matches=sparse_hits,
+                       loftr_matches=learned_hits, geometry_pairs=pair_count,
+                       candidate_pairs_planned=planned, candidate_pairs_scored=scored,
+                       queries_without_model_candidates=sum(
+                           not row["image_ids"] for row in diagnostics["model_candidates"]),
+                       model_seconds=time.monotonic() - started)
     return predictions

@@ -10,3 +10,4 @@
 !tools/
 tools/*
 !tools/prepare_model_assets.py
+!tools/r10_gpu_check.py

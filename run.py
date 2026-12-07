@@ -586,7 +586,8 @@ def main():
     parser.add_argument("--full-match-fallback", type=int, choices=(0, 1), default=0)
     parser.add_argument("--fast-top5", type=int, choices=(0, 1), default=1)
     parser.add_argument("--wide-search", type=int, choices=(0, 1), default=1)
-    parser.add_argument("--budget-seconds", type=float, default=2700.0)
+    parser.add_argument("--budget-seconds", type=float,
+                        default=os.environ.get("QIYUAN_BUDGET_SECONDS", "2700"))
     parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1, 2, 3),
                         default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"),
                         help="0 disables RootSIFT, 1 uses a global cap, 2 uses tiles, 3 adds mirrored views")
@@ -596,10 +597,13 @@ def main():
                         default=os.environ.get("QIYUAN_LIGHTGLUE_DIR"))
     parser.add_argument("--lightglue-candidates", type=int, choices=range(5, 13), default=5)
     parser.add_argument("--model-dir", type=Path, default=os.environ.get("QIYUAN_MODEL_DIR"))
-    parser.add_argument("--model-profile", choices=("dino", "dino-sift", "loftr", "both"),
+    parser.add_argument("--model-profile",
+                        choices=("dino", "dino-sift", "loftr", "both",
+                                 "r10-base", "r10-dino", "r10-loftr", "r10-both"),
                         default=os.environ.get("QIYUAN_MODEL_PROFILE", "dino-sift"))
-    parser.add_argument("--model-device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
-    parser.add_argument("--diagnostics", type=Path)
+    parser.add_argument("--model-device", choices=("auto", "cpu", "cuda", "mps"),
+                        default=os.environ.get("QIYUAN_MODEL_DEVICE", "auto"))
+    parser.add_argument("--diagnostics", type=Path, default=os.environ.get("QIYUAN_DIAGNOSTICS"))
     args, _ = parser.parse_known_args()
 
     root = args.input or (args.paths[0] if args.paths else Path("/input_path"))
@@ -610,14 +614,22 @@ def main():
     images = []
     queries = []
     start = time.monotonic()
-    diagnostics = {} if args.diagnostics or args.lightglue_dir else None
+    r10 = args.model_profile.startswith("r10-")
+    if args.model_profile == "r10-base":
+        args.model_dir = None
+    elif r10 and not args.model_dir:
+        parser.error("The selected r10 model profile requires --model-dir")
+    diagnostics = {} if args.diagnostics or args.lightglue_dir or r10 else None
     model_hints = [] if args.sparse_retrieval or args.model_dir or diagnostics is not None else None
     multi_view = args.sparse_retrieval == 3
+    audit_input = multi_view or r10
     unreadable_queries = set()
     decoded_gallery, unreadable_gallery = set(), set()
     dimension_mismatches, reoriented_gallery, resized_patches = set(), set(), set()
     baseline_budget = args.budget_seconds
-    if (args.sparse_retrieval or args.model_dir or args.lightglue_dir) and baseline_budget > 0:
+    if r10 and baseline_budget > 0:
+        baseline_budget = min(baseline_budget, 650.0, 0.22 * baseline_budget)
+    elif (args.sparse_retrieval or args.model_dir or args.lightglue_dir) and baseline_budget > 0:
         baseline_budget = min(baseline_budget, 1050.0)
         if multi_view:
             # Anchor matching is exact-pixel and fails on re-encoded patches, and
@@ -637,7 +649,7 @@ def main():
         print(f"{len(images)} gallery images, {len(queries)} queries", flush=True)
 
         def read_gallery(row):
-            if not multi_view:
+            if not audit_input:
                 return decode_image(row["path"].read_bytes())
             image_id = row["image_id"]
             try:
@@ -661,7 +673,7 @@ def main():
         def read_patch(row):
             try:
                 pixels = decode_image(row["path"].read_bytes())
-                if multi_view and pixels.shape[:2] != (PATCH_SIZE, PATCH_SIZE):
+                if audit_input and pixels.shape[:2] != (PATCH_SIZE, PATCH_SIZE):
                     resized_patches.add(row["query_id"])
                 return pixels
             except Exception as error:
@@ -743,10 +755,14 @@ def main():
                 args.model_dir, args.model_profile, args.model_device, deadline, diagnostics,
             )
             write_predictions(output, improved)
-        except Exception:
+        except Exception as error:
             traceback.print_exc()
+            if diagnostics is not None:
+                diagnostics["model_error"] = str(error)
             print("Model pass failed; baseline predictions are available", flush=True)
-    if multi_view:
+    elif r10 and args.model_dir:
+        diagnostics["model_error"] = "Incomplete baseline hints"
+    if audit_input:
         audit = {
             "gallery": len(images), "queries": len(queries),
             "unique_gallery_ids": len({row["image_id"] for row in images}),
@@ -756,11 +772,18 @@ def main():
             "reoriented_gallery": len(reoriented_gallery), "unreadable_queries": len(unreadable_queries),
             "resized_queries": len(resized_patches),
             "anchors": sum(bool(exact) for exact, _ in model_hints),
+            "unique_anchors": sum(len(exact) == 1 for exact, _ in model_hints),
+            "queries_without_baseline_candidates": sum(not exact and not seeds
+                                                       for exact, seeds in model_hints),
             "prediction_records": len(predictions), "seconds": round(time.monotonic() - start, 2),
         }
         if diagnostics is not None:
             for key in ("sift_gallery_count", "sift_first_choices", "sift_query_views",
-                        "sift_mirrored_first_choices", "lightglue"):
+                        "sift_mirrored_first_choices", "lightglue", "model_error",
+                        "model_profile", "model_device", "model_status", "active_queries",
+                        "encoded_gallery_images", "model_seconds", "updated_queries",
+                        "candidate_pairs_planned", "candidate_pairs_scored",
+                        "queries_without_model_candidates", "geometry_pairs", "loftr_matches"):
                 if key in diagnostics:
                     audit[key] = diagnostics[key]
             diagnostics["run_audit"] = audit
