@@ -32,7 +32,10 @@ def main():
     parser.add_argument("--zip", type=Path, required=True)
     parser.add_argument("--input-dir", type=Path, default=Path(__file__).resolve().parent / "local_input")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "score_report.json")
+    parser.add_argument("--min-score", type=float, help="Fail when validity or the requested score is unmet")
     args = parser.parse_args()
+    if args.min_score is not None and not 0 <= args.min_score <= 1:
+        parser.error("--min-score must be between 0 and 1")
 
     info = json.loads((args.input_dir / "info.json").read_text(encoding="utf-8-sig"))
     queries = json.loads((args.input_dir / "queries.json").read_text(encoding="utf-8-sig"))
@@ -139,6 +142,9 @@ def main():
     }
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, ensure_ascii=False))
+    if args.min_score is not None and (
+            not report["checks"]["all_pass"] or report["expanded_score_estimate"] < args.min_score):
+        raise SystemExit(f"Submission gate failed at {args.min_score:.4f}")
 
 
 if __name__ == "__main__":

@@ -282,17 +282,31 @@ class SparseMatcher:
 
 def improve_predictions(images, queries, read_image, read_patch, baseline, hints, model_dir,
                         profile, device_name, deadline, diagnostics=None):
+    if diagnostics is None:
+        diagnostics = {}
     r10 = profile.startswith("r10-")
+    sparse_rows = {row["query_id"]: row for row in diagnostics.get("sift_candidates", ())} if r10 else {}
+    sparse_fits = {}
+    for index, query in enumerate(queries):
+        row = sparse_rows.get(query["query_id"])
+        if row:
+            sparse_fits[index] = {image_id: (x, y, count) for image_id, x, y, count in row["locations"]}
+    preserved_sparse = set()
     if r10:
-        active = [index for index, (exact, _) in enumerate(hints) if len(exact) != 1]
+        affine_verified = set(diagnostics.get("sift_affine_verified_ids", ()))
+        for index, fits in sparse_fits.items():
+            source = baseline[2 * index + 1]["image_id"]
+            if source in fits and (fits[source][2] >= 6 or queries[index]["query_id"] in affine_verified):
+                preserved_sparse.add(index)
+        active = [index for index, (exact, _) in enumerate(hints)
+                  if len(exact) != 1 and index not in preserved_sparse]
         profile = profile.removeprefix("r10-")
     else:
         active = [index for index, (exact, _) in enumerate(hints)
                   if not exact and baseline[2 * index + 1]["score"] < PRESERVE_NCC]
-    if diagnostics is None:
-        diagnostics = {}
     diagnostics.update(active_queries=len(active),
-                       model_profile=f"r10-{profile}" if r10 else profile)
+                       model_profile=f"r10-{profile}" if r10 else profile,
+                       preserved_sparse_queries=len(preserved_sparse))
     if not active:
         diagnostics["model_status"] = "no_active_queries"
         return baseline
@@ -340,7 +354,8 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
     diagnostics["model_candidates"] = []
     image_indices = {image["image_id"]: index for index, image in enumerate(images)}
     for index in active:
-        seeds = hints[index][1]
+        seeds = dict(hints[index][1])
+        seeds.update({image_indices[i]: (x, y) for i, (x, y, _) in sparse_fits.get(index, {}).items()})
         baseline_order = [image_indices[image_id] for image_id in baseline[2 * index]["ranking"]]
         baseline_order = list(dict.fromkeys([*baseline_order, *seeds]))
         baseline_order = [image_index for image_index in baseline_order if image_index in seeds][:CANDIDATES]
@@ -405,6 +420,9 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
             sparse_hits += int(learned is not None)
             if matcher and learned is None and time.monotonic() < deadline:
                 patch = patches[index]
+                sift_row = sparse_rows.get(queries[index]["query_id"], {})
+                if images[image_index]["image_id"] in sift_row.get("mirrored_ids", ()):
+                    patch = cv.flip(patch, 1)
                 pair_count += 1
                 try:
                     learned = matcher.locate(patch, image, x, y)
@@ -446,8 +464,14 @@ def improve_predictions(images, queries, read_image, read_patch, baseline, hints
             rows.sort(key=lambda row: (row[1], row[2], -row[3]), reverse=True)
         else:
             rows.sort(reverse=True)
-        _, _, _, best, score, x, y = rows[0]
+        best_geometry, _, _, best, score, x, y = rows[0]
         ranking = [images[row[3]]["image_id"] for row in rows]
+        previous = baseline[2 * index + 1]["image_id"]
+        if previous in sparse_fits.get(index, {}) and sparse_fits[index][previous][2] >= 5 and not best_geometry:
+            ranking.insert(0, previous)
+            ranking = list(dict.fromkeys([*ranking, *baseline[2 * index]["ranking"]]))[:5]
+            predictions[2 * index] = {**baseline[2 * index], "ranking": ranking}
+            continue
         ranking = list(dict.fromkeys([*ranking, *baseline[2 * index]["ranking"]]))[:5]
         predictions[2 * index] = {**baseline[2 * index], "ranking": ranking}
         predictions[2 * index + 1] = {

@@ -591,8 +591,19 @@ def main():
     parser.add_argument("--sparse-retrieval", type=int, choices=(0, 1, 2, 3),
                         default=os.environ.get("QIYUAN_SPARSE_RETRIEVAL", "0"),
                         help="0 disables RootSIFT, 1 uses a global cap, 2 uses tiles, 3 adds mirrored views")
-    parser.add_argument("--sparse-workers", type=int, choices=range(1, 5), default=3,
+    parser.add_argument("--sparse-workers", type=int, choices=range(1, 5),
+                        default=os.environ.get("QIYUAN_SPARSE_WORKERS", "3"),
                         help="Bound parallel gallery extraction in mode 3")
+    parser.add_argument("--sparse-affine-refine", action="store_true",
+                        default=os.environ.get("QIYUAN_SPARSE_AFFINE_REFINE") == "1",
+                        help="Verify sparse transforms against original image pixels")
+    parser.add_argument("--sparse-gallery-scale", type=float,
+                        default=os.environ.get("QIYUAN_SPARSE_GALLERY_SCALE", "0.65"))
+    parser.add_argument("--sparse-rescue-scale", type=float,
+                        default=os.environ.get("QIYUAN_SPARSE_RESCUE_SCALE", "0"),
+                        help="Try this second scale for unverified sparse queries, or 0 to disable it")
+    parser.add_argument("--sparse-device", choices=("cpu", "cuda"),
+                        default=os.environ.get("QIYUAN_SPARSE_DEVICE", "cpu"))
     parser.add_argument("--lightglue-dir", type=Path,
                         default=os.environ.get("QIYUAN_LIGHTGLUE_DIR"))
     parser.add_argument("--lightglue-candidates", type=int, choices=range(5, 13), default=5)
@@ -605,6 +616,12 @@ def main():
                         default=os.environ.get("QIYUAN_MODEL_DEVICE", "auto"))
     parser.add_argument("--diagnostics", type=Path, default=os.environ.get("QIYUAN_DIAGNOSTICS"))
     args, _ = parser.parse_known_args()
+    if not 0 < args.sparse_gallery_scale <= 1:
+        parser.error("--sparse-gallery-scale must be greater than 0 and at most 1")
+    if not 0 <= args.sparse_rescue_scale <= 1:
+        parser.error("--sparse-rescue-scale must be between 0 and 1")
+    if args.sparse_rescue_scale and args.sparse_retrieval != 3:
+        parser.error("--sparse-rescue-scale requires --sparse-retrieval 3")
 
     root = args.input or (args.paths[0] if args.paths else Path("/input_path"))
     output = args.output or (args.paths[1] if len(args.paths) > 1 else Path("/output_path/pred.json"))
@@ -619,7 +636,7 @@ def main():
         args.model_dir = None
     elif r10 and not args.model_dir:
         parser.error("The selected r10 model profile requires --model-dir")
-    diagnostics = {} if args.diagnostics or args.lightglue_dir or r10 else None
+    diagnostics = {} if args.diagnostics or args.lightglue_dir or r10 or args.sparse_rescue_scale else None
     model_hints = [] if args.sparse_retrieval or args.model_dir or diagnostics is not None else None
     multi_view = args.sparse_retrieval == 3
     audit_input = multi_view or r10
@@ -696,13 +713,17 @@ def main():
     write_predictions(output, predictions)
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
     sparse_deadline = deadline
+    if r10 and args.model_dir and args.sparse_retrieval == 3 and args.budget_seconds > 0:
+        # Leave a separate window for the GPU rescue pass after full-gallery RootSIFT.
+        sparse_deadline = start + 0.55 * args.budget_seconds
     if args.lightglue_dir and args.budget_seconds > 0:
         # RootSIFT now owns most of the budget: the anchor+coarse stage has been
         # cut short, so start sparse retrieval as soon as the baseline returns and
         # let it run until the LightGlue share. This gives geometric verification
         # the time it needs to cover the full gallery for every anchor-miss query.
         sparse_share = 0.92 if multi_view else 0.8
-        sparse_deadline = start + max(baseline_budget, args.budget_seconds * sparse_share)
+        sparse_deadline = min(sparse_deadline,
+                              start + max(baseline_budget, args.budget_seconds * sparse_share))
     if args.sparse_retrieval and model_hints and len(model_hints) == len(queries):
         try:
             from sparse_retrieval import retrieve_sparse
@@ -710,10 +731,35 @@ def main():
             predictions = retrieve_sparse(images, queries, read_gallery, read_patch, predictions,
                                           model_hints, sparse_deadline, diagnostics,
                                           spatial=args.sparse_retrieval >= 2, multi_view=multi_view,
-                                          workers=args.sparse_workers if multi_view else 1)
+                                          workers=args.sparse_workers if multi_view else 1,
+                                          verify_affine=args.sparse_affine_refine,
+                                          tiled_scale=args.sparse_gallery_scale,
+                                          device=args.sparse_device)
             write_predictions(output, predictions)
-        except Exception:
+            if args.sparse_rescue_scale and diagnostics.get("sift_gallery_count") == len(images):
+                anchored = set(diagnostics["sift_first_choice_ids"])
+                eligible = {index for index, query in enumerate(queries)
+                            if not model_hints[index][0] and query["query_id"] not in anchored
+                            and predictions[2 * index + 1]["score"] < 0.86}
+                rescue = {"eligible_queries": len(eligible)}
+                diagnostics["sift_rescue"] = rescue
+                if eligible and time.monotonic() < sparse_deadline:
+                    print(f"RootSIFT rescue for {len(eligible)} queries", flush=True)
+                    predictions = retrieve_sparse(
+                        images, queries, read_gallery, read_patch, predictions, model_hints,
+                        sparse_deadline, rescue, spatial=True, multi_view=True,
+                        workers=args.sparse_workers, verify_affine=True,
+                        tiled_scale=args.sparse_rescue_scale, eligible_indices=eligible,
+                        device=args.sparse_device,
+                    )
+                    rescue.pop("sift_candidates", None)
+                    rescue.pop("sift_first_choice_ids", None)
+                    rescue.pop("sift_affine_verified_ids", None)
+                    write_predictions(output, predictions)
+        except Exception as error:
             traceback.print_exc()
+            if diagnostics is not None:
+                diagnostics["sift_error"] = str(error)
             print("RootSIFT pass failed; baseline predictions are available", flush=True)
     if diagnostics is not None:
         diagnostics["unreadable_queries"] = list(unreadable_queries)
@@ -780,6 +826,10 @@ def main():
         if diagnostics is not None:
             for key in ("sift_gallery_count", "sift_first_choices", "sift_query_views",
                         "sift_mirrored_first_choices", "lightglue", "model_error",
+                        "sift_affine_choices", "sift_affine_pairs", "sift_tiled_scale", "sift_error",
+                        "sift_device", "sift_query_seconds", "sift_feature_seconds",
+                        "sift_search_seconds", "sift_geometry_seconds",
+                        "sift_rescue",
                         "model_profile", "model_device", "model_status", "active_queries",
                         "encoded_gallery_images", "model_seconds", "updated_queries",
                         "candidate_pairs_planned", "candidate_pairs_scored",
