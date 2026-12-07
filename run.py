@@ -713,8 +713,13 @@ def main():
     write_predictions(output, predictions)
     deadline = start + args.budget_seconds if args.budget_seconds > 0 else float("inf")
     sparse_deadline = deadline
-    if r10 and args.model_dir and args.sparse_retrieval == 3 and args.budget_seconds > 0:
+    if args.sparse_retrieval == 3 and args.budget_seconds > 0:
         # Leave a separate window for the GPU rescue pass after full-gallery RootSIFT.
+        # NOTE: previously gated on `r10 and model_dir`, which silently disabled the
+        # split whenever the entry point ran without --model-profile r10-*. At official
+        # scale that let the rescue pass re-scan the whole gallery and push total time
+        # past the 55% mark (2981s of a 3300s budget on a 5060 Ti). RootSIFT owns the
+        # first 55% of the budget; rescue runs in the remaining window only.
         sparse_deadline = start + 0.55 * args.budget_seconds
     if args.lightglue_dir and args.budget_seconds > 0:
         # RootSIFT now owns most of the budget: the anchor+coarse stage has been
