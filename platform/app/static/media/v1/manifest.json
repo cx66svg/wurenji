@@ -1,0 +1,156 @@
+{
+ "source": "user-provided AI generated images",
+ "license": "AI-generated for this project; source files provided by user",
+ "assets": [
+  {
+   "file": "hero-main-01.jpg",
+   "role": "portal-hero",
+   "source_file": "ChatGPT Image 2026年12月7日 07_58_54.png",
+   "source_size": [
+    1672,
+    941
+   ],
+   "output_size": [
+    1672,
+    941
+   ],
+   "bytes": 408994,
+   "sha256": "ee1ceb1bc71b61e8940f88faf1f35791239d71f4f4aa8d02276b3ebc65e47f8b"
+  },
+  {
+   "file": "login-brand-01.jpg",
+   "role": "login-left",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_00.png",
+   "source_size": [
+    1122,
+    1402
+   ],
+   "output_size": [
+    1122,
+    1402
+   ],
+   "bytes": 291799,
+   "sha256": "702a325b566481598506982a729d7e1fef9dfcb0cd5175c0448c1518b5c4156f"
+  },
+  {
+   "file": "texture-contour-light.png",
+   "role": "light-section-texture",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_02.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 1554465,
+   "sha256": "2dae52ddeb031be3c668a35927639a0e5fbbb224c5380244a7a187c0fc40c9b1"
+  },
+  {
+   "file": "texture-contour-dark.png",
+   "role": "dark-canvas-texture",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_04.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 1608569,
+   "sha256": "8a3855762f1759737489a4e1a3487b8075ab08cadb0ea9f1d89996fff96a8d9d"
+  },
+  {
+   "file": "scene-urban-01.jpg",
+   "role": "portal-scene-urban",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_05.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 557911,
+   "sha256": "620d9b763e4cc28e1683d9d778a04d10c0855ba883bdb1bd6e765d672daec005"
+  },
+  {
+   "file": "scene-forest-01.jpg",
+   "role": "portal-scene-forest",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_07.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 438131,
+   "sha256": "8abfe90e67a28b1a8b2df3a4c694f1cc626539eb6744b203d61eff7b04273002"
+  },
+  {
+   "file": "scene-coast-01.jpg",
+   "role": "portal-scene-coast",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_09.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 605602,
+   "sha256": "a86cacc351eca8ea664ab225d4f830d41defac6053c6ef0f50025a36182aad40"
+  },
+  {
+   "file": "scene-farmland-01.jpg",
+   "role": "portal-scene-farmland",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_10.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "output_size": [
+    1536,
+    1024
+   ],
+   "bytes": 684459,
+   "sha256": "b128b5691a00afe9f07b90eda881f5ad6fa122fea8c523e07a4731f541155163"
+  },
+  {
+   "file": "logo-mark-01.png",
+   "role": "logo-direction-1",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_12.png",
+   "source_size": [
+    1254,
+    1254
+   ],
+   "output_size": [
+    1024,
+    1024
+   ],
+   "bytes": 278317,
+   "sha256": "c310db5c28a7b553e0bcd0208e13fcc9c5a04af60d1753f717799b99758fc4ee"
+  },
+  {
+   "file": "logo-mark-02.png",
+   "role": "logo-direction-2",
+   "source_file": "ChatGPT Image 2026年12月7日 07_59_13.png",
+   "source_size": [
+    1254,
+    1254
+   ],
+   "output_size": [
+    1024,
+    1024
+   ],
+   "bytes": 255102,
+   "sha256": "a13a06d1609cb968f05f9d69cadc1080f68e86704624fc7327c6838e39420538"
+  }
+ ]
+}

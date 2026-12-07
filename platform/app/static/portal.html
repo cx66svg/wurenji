@@ -4,20 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>启元 · 无人机航拍图搜图平台 V1.0</title>
-<link rel="stylesheet" href="/static/style.css?v=1">
-<link rel="stylesheet" href="/static/portal.css?v=1">
-<link rel="stylesheet" href="/static/theme-editorial.css?v=1">
+<link rel="icon" href="/static/media/v1/logo-mark-02-128.png">
+<link rel="preload" as="image" href="/static/media/v1/hero-main-01.jpg">
+<link rel="stylesheet" href="/static/style.css?v=2">
+<link rel="stylesheet" href="/static/portal.css?v=2">
+<link rel="stylesheet" href="/static/theme-editorial.css?v=2">
 </head>
 <body class="portal-body">
 <header class="portal-top">
   <a class="brand" href="/">
     <span class="brand-mark">
-      <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      <img class="brand-logo" src="/static/media/v1/logo-mark-02-128.png" alt="">
     </span>
     <span class="brand-text"><strong>启元</strong><small>无人机航拍图搜图平台</small></span>
   </a>
   <nav class="portal-nav" aria-label="门户导航">
     <a href="#capability">能力</a>
+    <a href="#scenes">场景</a>
     <a href="#workflow">工作流</a>
     <a href="#boundary">数据说明</a>
   </nav>
@@ -28,7 +31,7 @@
 </header>
 
 <section class="hero">
-  <img class="hero-bg" src="/static/portal/hero-1.jpg" alt="程序化合成的航拍示意影像">
+  <img class="hero-bg" src="/static/media/v1/hero-main-01.jpg" alt="AI 生成的航拍示意影像（非真实航拍数据）">
   <div class="hero-scrim"></div>
   <div class="hero-grid"></div>
   <div class="hero-content">
@@ -45,8 +48,8 @@
       <div><dt>运行</dt><dd>CPU 推理 · 任务留痕</dd></div>
     </dl>
   </div>
-  <div class="hero-index"><span>01</span> / 03</div>
-  <div class="hero-caption">合成示意影像 · 非真实航拍数据</div>
+  <div class="hero-index"><span>01</span> / 04</div>
+  <div class="hero-caption">AI 生成示意影像 · 非真实航拍数据</div>
 </section>
 
 <section id="capability" class="section section-capability">
@@ -95,9 +98,51 @@
   </div>
 </section>
 
+<section id="scenes" class="section section-scenes">
+  <header class="section-head">
+    <p class="eyebrow">APPLICATIONS / 应用场景</p>
+    <h2>同一块图块，回到不同的地表</h2>
+    <p>航拍影像进入档案后，检索与定位会落到具体地块、道路、岸线与街区。场景图仅作视觉示意，正式查询以图库真实影像为准。</p>
+  </header>
+  <div class="scene-grid">
+    <figure class="scene-card">
+      <img src="/static/media/v1/scene-urban-01.jpg" alt="AI 生成的城市航拍示意影像" loading="lazy">
+      <figcaption>
+        <span class="scene-no">01 / URBAN</span>
+        <h3>城市更新</h3>
+        <p>街区、河道与道路变化的影像复核。</p>
+      </figcaption>
+    </figure>
+    <figure class="scene-card">
+      <img src="/static/media/v1/scene-forest-01.jpg" alt="AI 生成的林地航拍示意影像" loading="lazy">
+      <figcaption>
+        <span class="scene-no">02 / FOREST</span>
+        <h3>林地巡护</h3>
+        <p>山脊、林道与地表痕迹的来源追溯。</p>
+      </figcaption>
+    </figure>
+    <figure class="scene-card">
+      <img src="/static/media/v1/scene-coast-01.jpg" alt="AI 生成的海岸航拍示意影像" loading="lazy">
+      <figcaption>
+        <span class="scene-no">03 / COAST</span>
+        <h3>海岸核查</h3>
+        <p>岸线、码头与浅滩的定位比对。</p>
+      </figcaption>
+    </figure>
+    <figure class="scene-card">
+      <img src="/static/media/v1/scene-farmland-01.jpg" alt="AI 生成的农田航拍示意影像" loading="lazy">
+      <figcaption>
+        <span class="scene-no">04 / FARMLAND</span>
+        <h3>农田整治</h3>
+        <p>梯田、地块与村道的空间归属。</p>
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
 <section id="workflow" class="section section-workflow">
   <div class="workflow-media">
-    <img src="/static/portal/workflow.jpg" alt="程序化合成的航拍影像工作流示意">
+    <img src="/static/media/v1/scene-forest-01.jpg" alt="AI 生成的林地航拍示意影像">
     <div class="workflow-patch" aria-hidden="true"><span>QUERY 128×128</span></div>
     <div class="workflow-pin" aria-hidden="true"></div>
     <div class="workflow-readout">
@@ -135,7 +180,7 @@
   <div class="boundary-grid">
     <article>
       <h3>公网演示数据</h3>
-      <p>公开门户与公网工作站只使用程序化合成的示意影像；官方训练/验证影像、查询图块与标签不进入公网展示范围。</p>
+      <p>公开门户与公网工作站只使用程序化合成图库与 AI 生成装饰影像；官方训练/验证影像、查询图块与标签不进入公网展示范围。</p>
     </article>
     <article>
       <h3>坐标含义</h3>
@@ -154,10 +199,10 @@
 
 <footer class="portal-foot">
   <div class="brand">
-    <span class="brand-mark"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></span>
+    <span class="brand-mark"><img class="brand-logo" src="/static/media/v1/logo-mark-02-128.png" alt=""></span>
     <span class="brand-text"><strong>启元</strong><small>无人机航拍图搜图平台 V1.0</small></span>
   </div>
-  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · 合成示意影像</p>
+  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · AI 生成装饰影像</p>
   <p class="foot-meta">V0.1 公网预览 · 426tree</p>
 </footer>
 </body>

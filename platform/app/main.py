@@ -4,10 +4,15 @@ import csv
 import hashlib
 import io
 import json
+import mimetypes
 import re
 import shutil
 import uuid
 import zipfile
+
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("image/jpeg", ".jpg")
+mimetypes.add_type("image/png", ".png")
 from datetime import datetime
 from pathlib import Path
 
