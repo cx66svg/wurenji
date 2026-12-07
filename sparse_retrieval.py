@@ -22,9 +22,9 @@ def features(gray, detector, scale):
         interpolation = cv.INTER_AREA if scale < 1 else cv.INTER_LINEAR
         gray = cv.resize(gray, None, fx=scale, fy=scale, interpolation=interpolation)
     keypoints, descriptors = detector.detectAndCompute(gray, None)
-    if descriptors is None:
+    if descriptors is None or descriptors.shape[0] == 0 or len(keypoints) == 0:
         return np.empty((0, 2), np.float32), np.empty((0, 128), np.float32)
-    coordinates = np.asarray([point.pt for point in keypoints], dtype=np.float32) / scale
+    coordinates = np.asarray([point.pt for point in keypoints], dtype=np.float32).reshape(-1, 2) / scale
     root_sift = np.sqrt(descriptors / np.maximum(descriptors.sum(axis=1, keepdims=True), 1e-8))
     return coordinates, root_sift
 
