@@ -964,7 +964,7 @@ async function loadGalleryPage(page) {
   $('#gallery-count').textContent = `${data.total} 张 · ${data.gallery.visibility === 'public' ? '公网演示' : '本地'}`;
   const cards = data.images.map((image, index) => `
     <button class="image-card" data-action="open-image" data-gallery="${esc(image.gallery_id || state.gallery)}" data-image="${image.image_id}">
-      <div class="ic-thumb"><img src="${esc(image.thumb_url)}" loading="${index < 4 ? 'eager' : 'lazy'}" fetchpriority="${index < 4 ? 'high' : 'auto'}" decoding="async" alt="影像 ${image.image_id}"><span class="ic-id">#${image.image_id}</span></div>
+      <div class="ic-thumb"><img data-src="${esc(image.thumb_url)}" loading="${index < 4 ? 'eager' : 'lazy'}" fetchpriority="${index < 4 ? 'high' : 'auto'}" decoding="async" alt="影像 ${image.image_id}"><span class="ic-id">#${image.image_id}</span></div>
       <div class="ic-body">
         <div class="ic-name">${esc(image.file_name)}</div>
         <div class="ic-meta"><span>${image.width}×${image.height}</span><span>${esc(image.sha256 || '')}</span></div>
@@ -977,20 +977,37 @@ async function loadGalleryPage(page) {
       img.classList.add('is-loaded');
       if (thumb) thumb.classList.add('is-loaded');
     };
-    let retried = false;
-    img.addEventListener('error', () => {
-      if (retried) { mark(); return; }
-      retried = true;
-      const src = img.getAttribute('src') || '';
+    img._markLoaded = mark;
+  });
+  const images = $$('.image-card img', body);
+  let cursor = 0;
+  const loadNext = () => {
+    if (cursor >= images.length) return;
+    const img = images[cursor++];
+    const src = img.dataset.src;
+    if (!src) { loadNext(); return; }
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      setTimeout(loadNext, 50);
+    };
+    img.onload = () => {
+      if (img._markLoaded) img._markLoaded();
+      finish();
+    };
+    img.onerror = () => {
+      if (img.dataset.retried) { finish(); return; }
+      img.dataset.retried = '1';
       setTimeout(() => {
         img.src = src + (src.includes('?') ? '&' : '?') + 'retry=' + Date.now();
-      }, 600);
-    });
-    if (img.complete && img.naturalWidth) mark();
-    else {
-      img.addEventListener('load', mark, { once: true });
-    }
-  });
+      }, 500);
+    };
+    img.src = src;
+    setTimeout(() => { if (!settled) finish(); }, 9000);
+  };
+  loadNext();
+  loadNext();
   const pages = Math.max(1, Math.ceil(data.total / data.size));
   const pager = document.createElement('div');
   pager.className = 'pager';
