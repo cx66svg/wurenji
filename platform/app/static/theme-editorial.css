@@ -244,6 +244,8 @@ table.data tbody tr.clickable { cursor: pointer; }
     var(--page-band-image, var(--app-ambient-image)) center 55% / cover no-repeat;
 }
 .section-title > * { position: relative; z-index: 1; }
+body[data-route="gallery"] .section-title,
+body[data-route="records"] .section-title { --page-band-image: url("/static/media/v1/bg-gallery-archive.webp?v=2"); }
 body[data-route="lab"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp?v=2"); }
 body[data-route="deliverables"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp?v=2"); }
 .page-note {
@@ -685,9 +687,10 @@ body[data-route="deliverables"] .section-title { --page-band-image: url("/static
 .scene-card p { font-size: 12px; line-height: 1.7; color: var(--muted); }
 .canvas-wrap {
   background-color: var(--canvas);
-  background-image: url("/static/media/v1/texture-contour-dark.webp?v=2");
-  background-size: 760px auto;
-  background-repeat: repeat;
+  background-image: url("/static/media/v1/bg-workstation-dark.webp?v=2");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .portal-top .brand-mark,
 .login-brand .brand-mark,
@@ -829,9 +832,9 @@ body[data-route="workstation"]::after { opacity: 0.18; }
   pointer-events: none;
   background:
     radial-gradient(ellipse at 80% 18%, rgba(118, 87, 117, 0.08), transparent 52%),
-    url("/static/media/v1/texture-contour-light.webp?v=2") center / 1080px auto repeat;
-  opacity: 0.30;
-  mix-blend-mode: multiply;
+    url("/static/media/v1/bg-login-paper.webp?v=2") center / cover no-repeat;
+  opacity: 0.78;
+  mix-blend-mode: normal;
   animation: panelDrift 60s ease-in-out infinite alternate;
 }
 .login-panel > * { position: relative; z-index: 1; }

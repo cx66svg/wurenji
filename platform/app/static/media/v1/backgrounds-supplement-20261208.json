@@ -1,0 +1,42 @@
+{
+ "date": "2026-12-08",
+ "supplement": [
+  {
+   "file": "bg-gallery-archive.jpg",
+   "role": "BG-02 gallery archive",
+   "source": "bg-gallery-archive.jpg",
+   "source_size": [
+    1672,
+    941
+   ],
+   "jpg_size": 347767,
+   "webp": "bg-gallery-archive.webp",
+   "webp_size": 268492
+  },
+  {
+   "file": "bg-workstation-dark.jpg",
+   "role": "BG-03 workstation dark",
+   "source": "bg-workstation-dark.jpg",
+   "source_size": [
+    2560,
+    1440
+   ],
+   "jpg_size": 134161,
+   "webp": "bg-workstation-dark.webp",
+   "webp_size": 31876
+  },
+  {
+   "file": "bg-login-paper.jpg",
+   "role": "BG-05 login paper",
+   "source": "bg-login-paper.jpg",
+   "source_size": [
+    1600,
+    2000
+   ],
+   "jpg_size": 97849,
+   "webp": "bg-login-paper.webp",
+   "webp_size": 15994
+  }
+ ],
+ "source": "qiyuan-bg-supplement-20261208.zip"
+}
