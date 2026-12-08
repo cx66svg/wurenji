@@ -977,10 +977,18 @@ async function loadGalleryPage(page) {
       img.classList.add('is-loaded');
       if (thumb) thumb.classList.add('is-loaded');
     };
+    let retried = false;
+    img.addEventListener('error', () => {
+      if (retried) { mark(); return; }
+      retried = true;
+      const src = img.getAttribute('src') || '';
+      setTimeout(() => {
+        img.src = src + (src.includes('?') ? '&' : '?') + 'retry=' + Date.now();
+      }, 600);
+    });
     if (img.complete && img.naturalWidth) mark();
     else {
       img.addEventListener('load', mark, { once: true });
-      img.addEventListener('error', mark, { once: true });
     }
   });
   const pages = Math.max(1, Math.ceil(data.total / data.size));
