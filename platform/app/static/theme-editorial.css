@@ -269,6 +269,31 @@ body[data-route="deliverables"] .section-title { --page-band-image: url("/static
 .login-visual-meta { color: rgba(255, 255, 255, 0.55); }
 .login-panel { background: var(--bg); border-left-color: var(--line); }
 .login-box { width: 350px; }
+.auth-tabs {
+  display: flex;
+  gap: 0;
+  margin: 12px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.auth-tab {
+  flex: 1;
+  appearance: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 0 9px;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+.auth-tab:hover { color: var(--text); }
+.auth-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.auth-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.auth-note { font-size: 10.5px; line-height: 1.6; color: var(--muted-2); margin: 2px 0 8px; }
+#register-form .field { margin-bottom: 10px; }
 .login-brand strong { color: var(--text); }
 .login-brand span { color: var(--muted); }
 .login-hint { color: var(--muted); }

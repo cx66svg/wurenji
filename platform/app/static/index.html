@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/media/v1/logo-mark-02-128.png">
 <link rel="stylesheet" href="/static/style.css?v=2">
 <link rel="stylesheet" href="/static/app.css?v=2">
-<link rel="stylesheet" href="/static/theme-editorial.css?v=9">
+<link rel="stylesheet" href="/static/theme-editorial.css?v=10">
 </head>
 <body class="app-body">
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -67,7 +67,11 @@
           <span>无人机航拍图搜图平台</span>
         </div>
       </div>
-      <p class="login-hint">受控访问 · 操作留痕 · 请使用已分配账号登录</p>
+      <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+        <button type="button" class="auth-tab active" data-auth-mode="login" role="tab" aria-selected="true">登录</button>
+        <button type="button" class="auth-tab" data-auth-mode="register" role="tab" aria-selected="false">注册</button>
+      </div>
+      <p class="login-hint" id="login-hint">受控访问 · 操作留痕 · 请使用已分配账号登录</p>
       <form id="login-form" autocomplete="on" novalidate>
         <label class="field">
           <span>账号</span>
@@ -79,6 +83,27 @@
         </label>
         <p id="login-error" class="form-error" role="alert"></p>
         <button class="btn btn-primary btn-block" type="submit" id="login-submit">进入工作站</button>
+      </form>
+      <form id="register-form" autocomplete="on" novalidate hidden>
+        <label class="field">
+          <span>显示名（可选）</span>
+          <input name="display_name" id="register-display-name" autocomplete="name" maxlength="40" placeholder="例如：航测一组">
+        </label>
+        <label class="field">
+          <span>账号</span>
+          <input name="username" id="register-username" autocomplete="username" required placeholder="3–32 位字母/数字/下划线">
+        </label>
+        <label class="field">
+          <span>口令（至少 10 位）</span>
+          <input name="password" id="register-password" type="password" autocomplete="new-password" required>
+        </label>
+        <label class="field">
+          <span>确认口令</span>
+          <input name="confirm_password" id="register-confirm" type="password" autocomplete="new-password" required>
+        </label>
+        <p class="auth-note">注册账号默认为操作员权限；管理员可在运行控制台启停或重置口令。</p>
+        <p id="register-error" class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="register-submit">注册并登录</button>
       </form>
       <div class="login-foot">
         <a href="/">返回公开门户</a>
@@ -139,6 +164,6 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=10"></script>
+<script src="/static/app.js?v=11"></script>
 </body>
 </html>

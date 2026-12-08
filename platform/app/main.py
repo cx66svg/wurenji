@@ -190,30 +190,7 @@ def health(request: Request):
 
 # ---------------------------------------------------------------- auth
 
-@app.post("/api/auth/login")
-def login(request: Request, body: dict):
-    username = str(body.get("username", "")).strip()
-    password = str(body.get("password", ""))
-    ip = security.client_ip(request)
-    if not username or not password:
-        raise HTTPException(status_code=422, detail="请输入用户名和口令")
-    locked = security.is_locked(ip, username)
-    if locked:
-        raise HTTPException(status_code=429,
-                            detail=f"登录失败次数过多，请 {locked} 秒后再试")
-    with db.db() as conn:
-        row = conn.execute("SELECT * FROM users WHERE username=?",
-                           (username,)).fetchone()
-        if not row or not row["is_active"] or not security.verify_password(
-                password, row["password_hash"]):
-            security.note_failure(ip, username)
-            db.log_event("login_failed", None, f"用户名: {username}", ip, conn=conn)
-            raise HTTPException(status_code=401, detail="用户名或口令错误")
-        security.clear_failures(ip, username)
-        conn.execute("UPDATE users SET last_login_at=? WHERE id=?",
-                     (db.now(), row["id"]))
-        db.log_event("login", dict(row), "", ip, conn=conn)
-    user = dict(row)
+def issue_session(user: dict, request: Request):
     token = security.create_token(user)
     csrf = security.new_csrf()
     response = JSONResponse({"user": user_payload(user), "csrf": csrf,
@@ -227,6 +204,69 @@ def login(request: Request, body: dict):
                         httponly=False, samesite="lax", secure=secure,
                         path="/")
     return response
+
+
+@app.post("/api/auth/register")
+def register(request: Request, body: dict):
+    if not config.ALLOW_REGISTRATION:
+        raise HTTPException(status_code=403, detail="当前未开放自助注册")
+    ip = security.client_ip(request)
+    locked = security.registration_locked(ip)
+    if locked:
+        raise HTTPException(status_code=429,
+                            detail=f"注册过于频繁，请 {locked} 秒后再试")
+    security.note_registration(ip)
+    username = str(body.get("username", "")).strip().lower()
+    display_name = str(body.get("display_name", "")).strip()[:40]
+    password = str(body.get("password", ""))
+    if not re.fullmatch(r"[a-z0-9_.-]{3,32}", username):
+        raise HTTPException(status_code=422,
+                            detail="账号需为 3–32 位字母/数字/下划线/点/连字符")
+    if len(password) < 10:
+        raise HTTPException(status_code=422, detail="口令至少 10 位")
+    if not display_name:
+        display_name = username
+    with db.db() as conn:
+        exists = conn.execute(
+            "SELECT id FROM users WHERE LOWER(username)=?", (username,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="该账号已被占用")
+        cursor = conn.execute(
+            "INSERT INTO users (username, display_name, password_hash, role, "
+            "is_active, created_at) VALUES (?,?,?,?,1,?)",
+            (username, display_name, security.hash_password(password),
+             "operator", db.now()))
+        row = conn.execute("SELECT * FROM users WHERE id=?",
+                           (cursor.lastrowid,)).fetchone()
+        db.log_event("register", dict(row), f"username={username} role=operator",
+                     ip, conn=conn)
+    return issue_session(dict(row), request)
+
+
+@app.post("/api/auth/login")
+def login(request: Request, body: dict):
+    username = str(body.get("username", "")).strip()
+    password = str(body.get("password", ""))
+    ip = security.client_ip(request)
+    if not username or not password:
+        raise HTTPException(status_code=422, detail="请输入用户名和口令")
+    locked = security.is_locked(ip, username)
+    if locked:
+        raise HTTPException(status_code=429,
+                            detail=f"登录失败次数过多，请 {locked} 秒后再试")
+    with db.db() as conn:
+        row = conn.execute("SELECT * FROM users WHERE LOWER(username)=?",
+                           (username.lower(),)).fetchone()
+        if not row or not row["is_active"] or not security.verify_password(
+                password, row["password_hash"]):
+            security.note_failure(ip, username)
+            db.log_event("login_failed", None, f"用户名: {username}", ip, conn=conn)
+            raise HTTPException(status_code=401, detail="用户名或口令错误")
+        security.clear_failures(ip, username)
+        conn.execute("UPDATE users SET last_login_at=? WHERE id=?",
+                     (db.now(), row["id"]))
+        db.log_event("login", dict(row), "", ip, conn=conn)
+    return issue_session(dict(row), request)
 
 
 @app.get("/api/auth/me")

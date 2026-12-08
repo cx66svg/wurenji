@@ -157,6 +157,7 @@ function showLogin() {
   $('#app-shell').hidden = true;
   $('#login-screen').hidden = false;
   $('#boot').hidden = true;
+  switchAuthMode('login');
   const input = $('#login-username');
   if (input && !input.value) input.focus();
 }
@@ -1703,6 +1704,68 @@ function openResetPassword(userId, username) {
 
 /* ---------------------------------------------------------------- boot */
 
+function switchAuthMode(mode) {
+  const register = mode === 'register';
+  const loginForm = $('#login-form');
+  const registerForm = $('#register-form');
+  if (!loginForm || !registerForm) return;
+  loginForm.hidden = register;
+  registerForm.hidden = !register;
+  $$('.auth-tab').forEach((tab) => {
+    const active = tab.dataset.authMode === mode;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const hint = $('#login-hint');
+  if (hint) hint.textContent = register
+    ? '自助注册 · 默认操作员权限 · 注册后自动登录'
+    : '受控访问 · 操作留痕 · 请使用已分配账号登录';
+  const errorBox = register ? $('#register-error') : $('#login-error');
+  if (errorBox) errorBox.textContent = '';
+  const input = register ? $('#register-username') : $('#login-username');
+  if (input) input.focus();
+}
+
+async function handleRegister(event) {
+  event.preventDefault();
+  const button = $('#register-submit');
+  const errorBox = $('#register-error');
+  errorBox.textContent = '';
+  const username = $('#register-username').value.trim();
+  const displayName = $('#register-display-name').value.trim();
+  const password = $('#register-password').value;
+  const confirm = $('#register-confirm').value;
+  if (!/^[A-Za-z0-9_.-]{3,32}$/.test(username)) {
+    errorBox.textContent = '账号需为 3–32 位字母/数字/下划线/点/连字符';
+    return;
+  }
+  if (password.length < 10) {
+    errorBox.textContent = '口令至少 10 位';
+    return;
+  }
+  if (password !== confirm) {
+    errorBox.textContent = '两次输入的口令不一致';
+    return;
+  }
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner"></span>正在注册';
+  try {
+    const data = await api('/api/auth/register', { method: 'POST', body: {
+      username, display_name: displayName, password,
+    } });
+    state.user = data.user;
+    state.csrf = data.csrf;
+    state.publicMode = Boolean(data.public_mode);
+    showApp();
+    if (!location.hash) location.hash = '#/dashboard';
+    await routeFromHash();
+  } catch (error) {
+    errorBox.textContent = error.message || '注册失败';
+    button.disabled = false;
+    button.innerHTML = '注册并登录';
+  }
+}
+
 async function handleLogin(event) {
   event.preventDefault();
   const button = $('#login-submit');
@@ -1737,6 +1800,10 @@ async function logout() {
 
 function bindGlobal() {
   $('#login-form').addEventListener('submit', handleLogin);
+  $('#register-form').addEventListener('submit', handleRegister);
+  $$('.auth-tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchAuthMode(tab.dataset.authMode));
+  });
   $('#mainnav').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-route]');
     if (button) location.hash = `#/${button.dataset.route}`;

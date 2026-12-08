@@ -17,8 +17,11 @@ SCRYPT_P = 1
 LOGIN_MAX_FAILURES = 8
 LOGIN_WINDOW_SECONDS = 300
 LOGIN_LOCK_SECONDS = 120
+REGISTER_MAX_PER_WINDOW = 10
+REGISTER_WINDOW_SECONDS = 3600
 
 _failures = {}
+_registrations = {}
 
 
 def hash_password(password: str) -> str:
@@ -111,6 +114,20 @@ def clear_failures(ip: str, username: str):
     _failures.pop((ip, username.lower()), None)
 
 
+def registration_locked(ip: str) -> int:
+    now = time.monotonic()
+    items = [t for t in _registrations.get(ip, [])
+             if now - t < REGISTER_WINDOW_SECONDS]
+    _registrations[ip] = items
+    if len(items) >= REGISTER_MAX_PER_WINDOW:
+        return int(REGISTER_WINDOW_SECONDS - (now - items[-1])) + 1
+    return 0
+
+
+def note_registration(ip: str):
+    _registrations.setdefault(ip, []).append(time.monotonic())
+
+
 def new_csrf() -> str:
     return secrets.token_urlsafe(24)
 
@@ -119,6 +136,8 @@ def check_csrf(request: Request):
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return
     if request.url.path == "/api/auth/login":
+        return
+    if request.url.path == "/api/auth/register":
         return
     cookie = request.cookies.get(config.CSRF_COOKIE)
     header = request.headers.get("x-csrf-token")
