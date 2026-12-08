@@ -46,6 +46,68 @@ function emptyState(iconName, title, text) {
   return `<div class="empty">${icon(iconName)}<h3>${esc(title)}</h3><p>${esc(text || '')}</p></div>`;
 }
 
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function counterMarkup(value, digits, suffix) {
+  if (value == null || value === '' || Number.isNaN(Number(value))) return '—';
+  const places = digits == null ? 0 : digits;
+  const tail = suffix || '';
+  return `<span class="countup" data-count="${Number(value)}" data-decimals="${places}" data-suffix="${esc(tail)}">${Number(value).toFixed(places)}${esc(tail)}</span>`;
+}
+
+function animateCounters(root) {
+  $$('[data-count]', root).forEach((el) => {
+    const target = Number(el.dataset.count);
+    if (!Number.isFinite(target)) return;
+    const places = Number(el.dataset.decimals || 0);
+    const suffix = el.dataset.suffix || '';
+    if (prefersReducedMotion()) {
+      el.textContent = `${target.toFixed(places)}${suffix}`;
+      return;
+    }
+    const started = performance.now();
+    const duration = 820 + Math.min(420, Math.abs(target) * 2);
+    const tick = (now) => {
+      const progress = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      el.textContent = `${(target * eased).toFixed(places)}${suffix}`;
+      if (progress < 1) requestAnimationFrame(tick);
+    };
+    el.textContent = `${(0).toFixed(places)}${suffix}`;
+    requestAnimationFrame(tick);
+  });
+}
+
+function activateMotion(root) {
+  if (!root) return;
+  root.classList.remove('anim-enter');
+  void root.offsetWidth;
+  root.classList.add('anim-enter');
+  animateCounters(root);
+}
+
+let progressTimer = null;
+function startRouteProgress() {
+  const el = $('#route-progress');
+  if (!el) return;
+  clearTimeout(progressTimer);
+  el.classList.add('is-active');
+  el.style.transform = 'scaleX(0.16)';
+  progressTimer = setTimeout(() => { el.style.transform = 'scaleX(0.72)'; }, 90);
+}
+function finishRouteProgress() {
+  const el = $('#route-progress');
+  if (!el) return;
+  clearTimeout(progressTimer);
+  el.style.transform = 'scaleX(1)';
+  progressTimer = setTimeout(() => {
+    el.classList.remove('is-active');
+    el.style.transform = 'scaleX(0)';
+  }, 260);
+}
+
 async function api(path, options) {
   const opts = Object.assign({ credentials: 'same-origin' }, options || {});
   opts.headers = Object.assign({}, opts.headers);
@@ -147,17 +209,25 @@ async function routeFromHash() {
   const raw = (location.hash || '#/dashboard').replace(/^#\/?/, '');
   const route = ROUTE_LABEL[raw] ? raw : 'dashboard';
   state.route = route;
+  document.body.dataset.route = route;
   $$('#mainnav button').forEach((button) => {
     button.classList.toggle('active', button.dataset.route === route);
   });
   clearTimers();
   const view = $('#view');
   view.className = route === 'workstation' ? 'view view--flush' : 'view';
+  view.classList.remove('anim-enter');
+  startRouteProgress();
   try {
     await renderRoute(route);
   } catch (error) {
     if (state.route !== route) return;
     view.innerHTML = `<div class="page"><div class="empty">${icon('alert')}<h3>页面加载失败</h3><p>${esc(error.message)}</p></div></div>`;
+  } finally {
+    if (state.route === route) {
+      finishRouteProgress();
+      activateMotion(view);
+    }
   }
   updateStatusbar();
 }
@@ -218,10 +288,10 @@ async function renderDashboard() {
       </div>
     </div>
     <div class="stat-grid">
-      <div class="stat-card"><div class="stat-label">图库影像</div><div class="stat-value">${counts.images}<small>张</small></div><div class="stat-foot">${galleries.length} 个图库版本</div></div>
-      <div class="stat-card"><div class="stat-label">今日检索</div><div class="stat-value">${counts.searches_today}<small>次</small></div><div class="stat-foot">累计 ${counts.searches_total} 次</div></div>
-      <div class="stat-card"><div class="stat-label">执行中任务</div><div class="stat-value">${counts.pending_jobs}<small>个</small></div><div class="stat-foot">成功 ${counts.succeeded} · 失败 ${counts.failed}</div></div>
-      <div class="stat-card"><div class="stat-label">平均耗时</div><div class="stat-value">${counts.avg_elapsed_ms == null ? '—' : (counts.avg_elapsed_ms / 1000).toFixed(2)}<small>s</small></div><div class="stat-foot">成功单图检索，含引擎全库扫描</div></div>
+      <div class="stat-card"><div class="stat-label">图库影像</div><div class="stat-value">${counterMarkup(counts.images)}<small>张</small></div><div class="stat-foot">${galleries.length} 个图库版本</div></div>
+      <div class="stat-card"><div class="stat-label">今日检索</div><div class="stat-value">${counterMarkup(counts.searches_today)}<small>次</small></div><div class="stat-foot">累计 ${counts.searches_total} 次</div></div>
+      <div class="stat-card"><div class="stat-label">执行中任务</div><div class="stat-value">${counterMarkup(counts.pending_jobs)}<small>个</small></div><div class="stat-foot">成功 ${counts.succeeded} · 失败 ${counts.failed}</div></div>
+      <div class="stat-card"><div class="stat-label">平均耗时</div><div class="stat-value">${counts.avg_elapsed_ms == null ? '—' : counterMarkup(counts.avg_elapsed_ms / 1000, 2)}<small>s</small></div><div class="stat-foot">成功单图检索，含引擎全库扫描</div></div>
     </div>
     <div class="engine-strip">
       <div class="es-item"><span>引擎</span><strong>${esc(engine.name)}</strong></div>
@@ -286,7 +356,7 @@ async function renderWorkstation() {
     state.gallery = preferred ? preferred.gallery_id : '';
   }
   const options = versions.map((item) =>
-    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 公网' : ''}</option>`).join('');
+    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 公网演示' : ''}</option>`).join('');
   view.innerHTML = `
   <div class="ws">
     <section class="ws-col ws-left">
@@ -453,6 +523,8 @@ async function startSearch() {
   const button = $('#run-search');
   button.disabled = true;
   button.innerHTML = '<span class="spinner"></span>提交中';
+  const ws = $('.ws');
+  if (ws) ws.classList.add('is-running');
   const status = $('#ws-status');
   status.innerHTML = '<div class="status-line"><span class="spinner"></span><strong>提交检索任务</strong></div><div class="status-sub">创建 SQLite 任务并唤醒 Worker</div>';
   try {
@@ -476,6 +548,7 @@ async function startSearch() {
         }
         clearInterval(state.pollTimer);
         state.pollTimer = null;
+        if (ws) ws.classList.remove('is-running');
         button.disabled = false;
         button.innerHTML = `${icon('search')}开始定位`;
         if (job.status === 'succeeded' || job.status === 'partial') {
@@ -495,12 +568,14 @@ async function startSearch() {
       } catch (error) {
         clearInterval(state.pollTimer);
         state.pollTimer = null;
+        if (ws) ws.classList.remove('is-running');
         button.disabled = false;
         button.innerHTML = `${icon('search')}开始定位`;
         toast(error.message, 'error');
       }
     }, 800);
   } catch (error) {
+    if (ws) ws.classList.remove('is-running');
     button.disabled = false;
     button.innerHTML = `${icon('search')}开始定位`;
     status.innerHTML = `<div class="status-line"><span class="dot dot-danger"></span><strong>提交失败</strong></div><div class="status-sub">${esc(error.message)}</div>`;
@@ -557,6 +632,7 @@ function renderCandidates(item) {
   const byRank = {};
   candidates.forEach((cand) => { byRank[cand.rank] = cand; });
   state.candidateIndex = byRank;
+  activateMotion(list);
   $$('#cand-list .cand').forEach((button) => {
     button.addEventListener('click', () => {
       const rank = Number(button.dataset.candRank);
@@ -1246,10 +1322,10 @@ async function renderLab() {
     const rates = metrics.rates || {};
     body = `
       <div class="metric-grid">
-        <div class="metric-card"><div class="m-label">R@1</div><div class="m-value">${pct(rates.r1)}</div><div class="m-foot">${metrics.hits ? metrics.hits.r1 : '—'} / ${metrics.queries || '—'} 查询</div></div>
-        <div class="metric-card"><div class="m-label">R@5</div><div class="m-value">${pct(rates.r5)}</div><div class="m-foot">${metrics.hits ? metrics.hits.r5 : '—'} / ${metrics.queries || '—'} 查询</div></div>
-        <div class="metric-card"><div class="m-label">Acc@0.5</div><div class="m-value">${pct(rates.acc50)}</div><div class="m-foot">膨胀 3 倍框 IoU ≥ 0.5</div></div>
-        <div class="metric-card"><div class="m-label">Acc@0.75</div><div class="m-value">${pct(rates.acc75)}</div><div class="m-foot">膨胀 3 倍框 IoU ≥ 0.75</div></div>
+        <div class="metric-card"><div class="m-label">R@1</div><div class="m-value">${counterMarkup(rates.r1 == null ? null : rates.r1 * 100, 1, '%')}</div><div class="m-foot">${metrics.hits ? metrics.hits.r1 : '—'} / ${metrics.queries || '—'} 查询</div></div>
+        <div class="metric-card"><div class="m-label">R@5</div><div class="m-value">${counterMarkup(rates.r5 == null ? null : rates.r5 * 100, 1, '%')}</div><div class="m-foot">${metrics.hits ? metrics.hits.r5 : '—'} / ${metrics.queries || '—'} 查询</div></div>
+        <div class="metric-card"><div class="m-label">Acc@0.5</div><div class="m-value">${counterMarkup(rates.acc50 == null ? null : rates.acc50 * 100, 1, '%')}</div><div class="m-foot">膨胀 3 倍框 IoU ≥ 0.5</div></div>
+        <div class="metric-card"><div class="m-label">Acc@0.75</div><div class="m-value">${counterMarkup(rates.acc75 == null ? null : rates.acc75 * 100, 1, '%')}</div><div class="m-foot">膨胀 3 倍框 IoU ≥ 0.75</div></div>
       </div>
       <div class="cols-2" style="margin-top:10px">
         <section class="panel"><div class="panel-head"><h2>${icon('gauge')}评测口径</h2></div><div class="panel-body"><div class="lab-explain">
@@ -1328,10 +1404,10 @@ async function renderDeliverables() {
       <div class="actions"><span class="tag">最近 ${history.total} 条档案</span></div>
     </div>
     <div class="stat-grid">
-      <div class="stat-card"><div class="stat-label">档案总数</div><div class="stat-value">${history.total}<small>条</small></div><div class="stat-foot">含成功与失败</div></div>
-      <div class="stat-card"><div class="stat-label">成功率</div><div class="stat-value">${runtime.success_rate == null ? '—' : runtime.success_rate}<small>%</small></div><div class="stat-foot">近 ${runtime.samples || 0} 次有耗时记录</div></div>
-      <div class="stat-card"><div class="stat-label">P50 耗时</div><div class="stat-value">${runtime.p50_ms == null ? '—' : (runtime.p50_ms / 1000).toFixed(2)}<small>s</small></div><div class="stat-foot">成功记录</div></div>
-      <div class="stat-card"><div class="stat-label">P95 耗时</div><div class="stat-value">${runtime.p95_ms == null ? '—' : (runtime.p95_ms / 1000).toFixed(2)}<small>s</small></div><div class="stat-foot">成功记录</div></div>
+      <div class="stat-card"><div class="stat-label">档案总数</div><div class="stat-value">${counterMarkup(history.total)}<small>条</small></div><div class="stat-foot">含成功与失败</div></div>
+      <div class="stat-card"><div class="stat-label">成功率</div><div class="stat-value">${counterMarkup(runtime.success_rate, 1, '%')}<small></small></div><div class="stat-foot">近 ${runtime.samples || 0} 次有耗时记录</div></div>
+      <div class="stat-card"><div class="stat-label">P50 耗时</div><div class="stat-value">${counterMarkup(runtime.p50_ms == null ? null : runtime.p50_ms / 1000, 2)}<small>s</small></div><div class="stat-foot">成功记录</div></div>
+      <div class="stat-card"><div class="stat-label">P95 耗时</div><div class="stat-value">${counterMarkup(runtime.p95_ms == null ? null : runtime.p95_ms / 1000, 2)}<small>s</small></div><div class="stat-foot">成功记录</div></div>
     </div>
     <div class="export-grid">
       <article class="export-card">

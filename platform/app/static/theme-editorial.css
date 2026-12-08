@@ -233,6 +233,23 @@ table.data tbody tr.clickable { cursor: pointer; }
 
 .section-title h1 { font-size: 27px; letter-spacing: -0.02em; font-weight: 700; }
 .section-title p { color: var(--muted); font-size: 12.5px; }
+.section-title {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 22px;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, rgba(246, 244, 240, 0.97) 0%, rgba(246, 244, 240, 0.90) 48%, rgba(246, 244, 240, 0.50) 100%),
+    var(--page-band-image, var(--app-ambient-image)) center 55% / cover no-repeat;
+}
+.section-title > * { position: relative; z-index: 1; }
+body[data-route="gallery"] .section-title { --page-band-image: url("/static/media/v1/scene-farmland-01.jpg"); }
+body[data-route="batch"] .section-title { --page-band-image: url("/static/media/v1/scene-forest-01.jpg"); }
+body[data-route="records"] .section-title { --page-band-image: url("/static/media/v1/scene-urban-01.jpg"); }
+body[data-route="lab"] .section-title { --page-band-image: url("/static/media/v1/scene-coast-01.jpg"); }
+body[data-route="deliverables"] .section-title { --page-band-image: url("/static/media/v1/scene-farmland-01.jpg"); }
+body[data-route="console"] .section-title { --page-band-image: url("/static/media/v1/scene-forest-01.jpg"); }
 .page-note {
   border-color: var(--line-soft);
   background: #FAF7F3;
@@ -273,6 +290,7 @@ table.data tbody tr.clickable { cursor: pointer; }
 .stat-card:first-child .stat-value { font-size: 34px; }
 .stat-label { color: var(--muted); }
 .stat-value { color: var(--text); }
+.countup { display: inline-block; font-variant-numeric: tabular-nums; }
 .stat-value small { color: var(--muted); }
 .stat-foot { color: var(--muted-2); }
 .engine-strip { background: #FFFFFF; border-color: var(--line); }
@@ -553,9 +571,71 @@ table.data tbody tr.clickable { cursor: pointer; }
 .portal-foot { border-top-color: var(--line); color: var(--muted-2); }
 .portal-foot .brand-text strong { color: var(--text); }
 
+/* Portal closing CTA: a darker image band before the footer. */
+.portal-cta {
+  position: relative;
+  min-height: 520px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  background: var(--canvas);
+}
+.portal-cta-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.58) brightness(0.52) contrast(1.04);
+  transform: scale(1.01);
+  transition: transform 1.6s var(--motion-ease);
+}
+.portal-cta:hover .portal-cta-bg { transform: scale(1.035); }
+.portal-cta-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(23, 19, 23, 0.94) 0%, rgba(23, 19, 23, 0.76) 42%, rgba(23, 19, 23, 0.22) 78%),
+    linear-gradient(180deg, rgba(23, 19, 23, 0.28), rgba(23, 19, 23, 0.64));
+}
+.portal-cta-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 88px 40px;
+  color: #FFFFFF;
+}
+.portal-cta .eyebrow { color: var(--canvas-accent); }
+.portal-cta h2 {
+  color: #FFFFFF;
+  font-size: clamp(38px, 4.2vw, 58px);
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  margin: 16px 0 14px;
+}
+.portal-cta p { color: rgba(255, 255, 255, 0.72); max-width: 540px; }
+.portal-cta-actions { display: flex; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+.portal-cta .btn-ghost {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #FFFFFF;
+  background: transparent;
+}
+.portal-cta .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+.portal-cta-meta {
+  display: inline-block;
+  margin-top: 30px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
 /* ---------------------------------------------------------------- scenes / textures */
 .section-capability,
-.section-scenes {
+.section-scenes,
+.section-boundary {
   background-color: var(--bg);
   background-image: url("/static/media/v1/texture-contour-light.webp");
   background-size: 1000px auto;
@@ -657,7 +737,271 @@ section[id] { scroll-margin-top: 84px; }
   .portal-top { padding: 0 18px; }
   .portal-nav { display: none; }
   .scene-grid { grid-template-columns: 1fr; }
+  .section-title { padding: 14px 14px; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+  .section-title .actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
+  .portal-cta { min-height: 440px; }
+  .portal-cta-inner { padding: 68px 20px; }
+  .portal-cta h2 { font-size: 34px; }
 }
 @media (max-width: 1120px) and (min-width: 821px) {
   .scene-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ================================================================
+   Ambient background + motion system
+   The image slot is intentionally a variable: swap the hero fallback
+   for the approved aerial wash when it arrives.
+   ================================================================ */
+:root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 180ms;
+  --motion-slow: 520ms;
+  --app-ambient-image: url("/static/media/v1/hero-main-01.jpg");
+}
+.app-body { position: relative; }
+.app-body::before {
+  content: "";
+  position: fixed;
+  inset: -7%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(246, 244, 240, 0.82), rgba(246, 244, 240, 0.92)),
+    var(--app-ambient-image) center 44% / cover no-repeat;
+  filter: blur(20px) saturate(0.68) brightness(1.03);
+  opacity: 0.74;
+  transform: scale(1.04);
+  animation: ambientDrift 90s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.app-body::after {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 84% 8%, rgba(118, 87, 117, 0.18), transparent 55%),
+    radial-gradient(ellipse at 8% 92%, rgba(168, 121, 63, 0.11), transparent 58%),
+    url("/static/media/v1/texture-contour-light.webp") center / 1100px auto repeat;
+  opacity: 0.40;
+  mix-blend-mode: multiply;
+  animation: glowDrift 70s ease-in-out infinite alternate;
+}
+.app-body > #app-shell,
+.app-body > #boot,
+.app-body > #login-screen { position: relative; z-index: 1; }
+.app-body > #toast,
+.app-body > #modal { z-index: 100; }
+body[data-route="gallery"]::after { opacity: 0.30; }
+body[data-route="lab"]::before { filter: blur(26px) saturate(0.55) brightness(1.04); opacity: 0.56; }
+body[data-route="workstation"]::before { opacity: 0.34; }
+body[data-route="workstation"]::after { opacity: 0.18; }
+
+@keyframes ambientDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1.04); }
+  50% { transform: translate3d(2.8%, -1.8%, 0) scale(1.08); }
+  100% { transform: translate3d(-2.2%, 1.6%, 0) scale(1.05); }
+}
+@keyframes glowDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-2.5%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(2%, -1.5%, 0) scale(1.03); }
+}
+
+/* Login right panel: paper + contour, form stays crisp above it. */
+.login-panel { position: relative; overflow: hidden; }
+.login-panel::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 80% 18%, rgba(118, 87, 117, 0.08), transparent 52%),
+    url("/static/media/v1/texture-contour-light.webp") center / 1080px auto repeat;
+  opacity: 0.30;
+  mix-blend-mode: multiply;
+  animation: panelDrift 60s ease-in-out infinite alternate;
+}
+.login-panel > * { position: relative; z-index: 1; }
+@keyframes panelDrift {
+  from { transform: translate3d(-1%, 0, 0) scale(1.02); }
+  to { transform: translate3d(1.5%, -1%, 0) scale(1.05); }
+}
+
+/* Page and card entrance. Keep opacity >= .55 so content is never blank
+   if the animation is interrupted. */
+@keyframes editorialRise {
+  from { opacity: 0.55; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes editorialFade {
+  from { opacity: 0.4; }
+  to { opacity: 1; }
+}
+@keyframes editorialPop {
+  from { opacity: 0.55; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bboxIn {
+  from { opacity: 0; transform: scale(0.84); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes scanSweep {
+  0% { transform: translateY(-8px); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.95; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+@keyframes heroDrift {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.075); }
+}
+@keyframes loginDrift {
+  from { transform: scale(1.01); }
+  to { transform: scale(1.045); }
+}
+@keyframes bootPulse {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+@keyframes runningPulse {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(118, 87, 117, 0); }
+  50% { box-shadow: inset 0 0 0 1px rgba(118, 87, 117, 0.24); }
+}
+
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  z-index: 120;
+  pointer-events: none;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0;
+  transition: transform 180ms ease, opacity 180ms ease;
+}
+.route-progress.is-active { opacity: 1; }
+
+/* Buttons and interactive surfaces */
+.btn, .quick-action, .image-card, .scene-card, .cap-card, .export-card, .cand {
+  transition: background-color var(--motion-fast) ease,
+              border-color var(--motion-fast) ease,
+              color var(--motion-fast) ease,
+              box-shadow var(--motion-fast) ease,
+              transform var(--motion-fast) ease;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 7px 20px rgba(45, 39, 48, 0.08); }
+.btn:active { transform: translateY(0); box-shadow: none; }
+.btn:disabled { transform: none; box-shadow: none; }
+.quick-action:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(45, 39, 48, 0.07); }
+.scene-card { overflow: hidden; }
+.scene-card img { transition: transform 900ms var(--motion-ease), filter 600ms ease; }
+.scene-card:hover img { transform: scale(1.035); filter: saturate(1) contrast(1.02); }
+.image-card .ic-thumb { overflow: hidden; }
+.image-card .ic-thumb img { transition: transform 700ms var(--motion-ease), filter 500ms ease; }
+.image-card:hover .ic-thumb img { transform: scale(1.035); filter: saturate(1.03); }
+.cap-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(45, 39, 48, 0.06); }
+.export-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(45, 39, 48, 0.06); }
+
+/* Workstation running plane + result reveal */
+.canvas-wrap { position: relative; overflow: hidden; }
+.ws.is-running .canvas-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 2px;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(228, 197, 222, 0.95), transparent);
+  box-shadow: 0 0 20px 3px rgba(228, 197, 222, 0.22);
+  animation: scanSweep 2.8s ease-in-out infinite;
+}
+.ws.is-running .ws-status { animation: runningPulse 2.4s ease-in-out infinite; }
+.bbox { animation: bboxIn 520ms var(--motion-ease) both; }
+.cand-list.anim-enter .cand { animation: editorialRise 380ms var(--motion-ease) backwards; }
+.cand-list.anim-enter .cand:nth-child(2) { animation-delay: 40ms; }
+.cand-list.anim-enter .cand:nth-child(3) { animation-delay: 80ms; }
+.cand-list.anim-enter .cand:nth-child(4) { animation-delay: 120ms; }
+.cand-list.anim-enter .cand:nth-child(5) { animation-delay: 160ms; }
+
+/* Modal / toast */
+.modal:not([hidden]) .modal-backdrop { animation: editorialFade 180ms ease both; }
+.modal:not([hidden]) .modal-panel { animation: editorialPop 260ms var(--motion-ease) both; }
+.toast:not([hidden]) { animation: editorialRise 260ms var(--motion-ease) both; }
+.boot-mark { animation: bootPulse 2.8s ease-in-out infinite; }
+
+/* Portal hero + content */
+.hero { overflow: hidden; }
+.hero-bg { animation: heroDrift 28s ease-in-out infinite alternate; transform-origin: 60% 50%; }
+.login-visual img { animation: loginDrift 26s ease-in-out infinite alternate; transform-origin: 55% 42%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .view.anim-enter .section-title,
+  .view.anim-enter .gallery-toolbar,
+  .view.anim-enter .filter-bar,
+  .view.anim-enter .engine-strip { animation: editorialRise var(--motion-slow) var(--motion-ease) backwards; }
+
+  .view.anim-enter .stat-card,
+  .view.anim-enter .panel,
+  .view.anim-enter .metric-card,
+  .view.anim-enter .export-card,
+  .view.anim-enter .quick-action,
+  .view.anim-enter .image-card,
+  .view.anim-enter .ws-col,
+  .view.anim-enter .batch-drop { animation: editorialRise var(--motion-slow) var(--motion-ease) backwards; }
+
+  .view.anim-enter .stat-card:nth-child(2),
+  .view.anim-enter .metric-card:nth-child(2),
+  .view.anim-enter .image-card:nth-child(2),
+  .view.anim-enter .ws-col:nth-child(2) { animation-delay: 45ms; }
+  .view.anim-enter .stat-card:nth-child(3),
+  .view.anim-enter .metric-card:nth-child(3),
+  .view.anim-enter .image-card:nth-child(3),
+  .view.anim-enter .ws-col:nth-child(3) { animation-delay: 90ms; }
+  .view.anim-enter .stat-card:nth-child(4),
+  .view.anim-enter .metric-card:nth-child(4),
+  .view.anim-enter .image-card:nth-child(4) { animation-delay: 135ms; }
+  .view.anim-enter .image-card:nth-child(5) { animation-delay: 180ms; }
+  .view.anim-enter .image-card:nth-child(6) { animation-delay: 225ms; }
+
+  .hero-content > * { animation: editorialRise 700ms var(--motion-ease) backwards; }
+  .hero-content > *:nth-child(1) { animation-delay: 80ms; }
+  .hero-content > *:nth-child(2) { animation-delay: 140ms; }
+  .hero-content > *:nth-child(3) { animation-delay: 200ms; }
+  .hero-content > *:nth-child(4) { animation-delay: 260ms; }
+  .hero-content > *:nth-child(5) { animation-delay: 320ms; }
+  .hero-caption, .hero-index { animation: editorialFade 900ms ease 500ms backwards; }
+  .login-box { animation: editorialRise 600ms var(--motion-ease) 100ms backwards; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-body::before,
+  .app-body::after,
+  .login-panel::before,
+  .hero-bg,
+  .login-visual img,
+  .boot-mark,
+  .ws.is-running .canvas-wrap::after,
+  .ws.is-running .ws-status { animation: none !important; }
+  .view.anim-enter .section-title,
+  .view.anim-enter .gallery-toolbar,
+  .view.anim-enter .filter-bar,
+  .view.anim-enter .engine-strip,
+  .view.anim-enter .stat-card,
+  .view.anim-enter .panel,
+  .view.anim-enter .metric-card,
+  .view.anim-enter .export-card,
+  .view.anim-enter .quick-action,
+  .view.anim-enter .image-card,
+  .view.anim-enter .ws-col,
+  .cand-list.anim-enter .cand,
+  .hero-content > *,
+  .hero-caption,
+  .hero-index,
+  .login-box,
+  .bbox { animation: none !important; }
+  .btn, .quick-action, .image-card .ic-thumb img, .scene-card img { transition: none !important; }
 }
