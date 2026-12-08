@@ -1,6 +1,7 @@
 """SQLite access layer: schema, connections and small helpers."""
 
 import sqlite3
+import time
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -131,9 +132,9 @@ def now():
 @contextmanager
 def db():
     config.ensure_dirs()
-    conn = sqlite3.connect(config.DB_PATH, timeout=30)
+    conn = sqlite3.connect(config.DB_PATH, timeout=60)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA busy_timeout=60000")
     conn.execute("PRAGMA foreign_keys=ON")
     try:
         yield conn
@@ -253,11 +254,25 @@ def log_event(action, user=None, detail="", ip="", conn=None):
     row = (now(), user["id"] if user else None,
            user["username"] if user else None, action, detail, ip)
     if conn is not None:
-        conn.execute(
-            "INSERT INTO events (ts, user_id, username, action, detail, ip) "
-            "VALUES (?,?,?,?,?,?)", row)
+        for attempt in range(5):
+            try:
+                conn.execute(
+                    "INSERT INTO events (ts, user_id, username, action, detail, ip) "
+                    "VALUES (?,?,?,?,?,?)", row)
+                return
+            except sqlite3.OperationalError as error:
+                if "locked" not in str(error).lower() or attempt == 4:
+                    raise
+                time.sleep(0.8 * (attempt + 1))
         return
-    with db() as own:
-        own.execute(
-            "INSERT INTO events (ts, user_id, username, action, detail, ip) "
-            "VALUES (?,?,?,?,?,?)", row)
+    for attempt in range(5):
+        try:
+            with db() as own:
+                own.execute(
+                    "INSERT INTO events (ts, user_id, username, action, detail, ip) "
+                    "VALUES (?,?,?,?,?,?)", row)
+            return
+        except sqlite3.OperationalError as error:
+            if "locked" not in str(error).lower() or attempt == 4:
+                raise
+            time.sleep(0.8 * (attempt + 1))

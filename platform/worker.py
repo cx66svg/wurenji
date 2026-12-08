@@ -8,6 +8,7 @@ the real results back. No user-supplied command or path ever reaches the shell.
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -36,6 +37,17 @@ def write_status(state, job_id=None, detail=""):
     temp.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n",
                     encoding="utf-8")
     temp.replace(STATUS_FILE)
+
+
+def retry_locked(operation, attempts=6):
+    """Retry short SQLite write blocks without losing the job result."""
+    for attempt in range(attempts):
+        try:
+            return operation()
+        except sqlite3.OperationalError as error:
+            if "locked" not in str(error).lower() or attempt == attempts - 1:
+                raise
+            time.sleep(0.8 * (attempt + 1))
 
 
 def claim_job():
@@ -308,11 +320,14 @@ def process_evaluation(job):
     }
     (config.REPORT_DIR / "accuracy_latest.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    with db.db() as conn:
-        conn.execute("UPDATE jobs SET status='succeeded', done=1, finished_at=? "
-                     "WHERE id=?", (db.now(), job["id"]))
-        db.log_event("evaluation_finished", None,
-                     f"job={job['id']} seconds={elapsed:.1f}", conn=conn)
+    def commit_evaluation():
+        with db.db() as conn:
+            conn.execute("UPDATE jobs SET status='succeeded', done=1, finished_at=? "
+                         "WHERE id=?", (db.now(), job["id"]))
+            db.log_event("evaluation_finished", None,
+                         f"job={job['id']} seconds={elapsed:.1f}", conn=conn)
+
+    retry_locked(commit_evaluation)
     write_status("idle", None, "评测完成")
 
 
