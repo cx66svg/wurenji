@@ -1008,6 +1008,8 @@ async function loadGalleryPage(page) {
   };
   loadNext();
   loadNext();
+  loadNext();
+  loadNext();
   const pages = Math.max(1, Math.ceil(data.total / data.size));
   const pager = document.createElement('div');
   pager.className = 'pager';
