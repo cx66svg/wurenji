@@ -244,8 +244,8 @@ table.data tbody tr.clickable { cursor: pointer; }
     var(--page-band-image, var(--app-ambient-image)) center 55% / cover no-repeat;
 }
 .section-title > * { position: relative; z-index: 1; }
-body[data-route="lab"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp"); }
-body[data-route="deliverables"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp"); }
+body[data-route="lab"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp?v=2"); }
+body[data-route="deliverables"] .section-title { --page-band-image: url("/static/media/v1/bg-lab-survey-paper.webp?v=2"); }
 .page-note {
   border-color: var(--line-soft);
   background: #FAF7F3;
@@ -633,7 +633,7 @@ body[data-route="deliverables"] .section-title { --page-band-image: url("/static
 .section-scenes,
 .section-boundary {
   background-color: var(--bg);
-  background-image: url("/static/media/v1/texture-contour-light.webp");
+  background-image: url("/static/media/v1/texture-contour-light.webp?v=2");
   background-size: 1000px auto;
   background-repeat: repeat;
   background-blend-mode: multiply;
@@ -671,7 +671,7 @@ body[data-route="deliverables"] .section-title { --page-band-image: url("/static
 .scene-card p { font-size: 12px; line-height: 1.7; color: var(--muted); }
 .canvas-wrap {
   background-color: var(--canvas);
-  background-image: url("/static/media/v1/texture-contour-dark.webp");
+  background-image: url("/static/media/v1/texture-contour-dark.webp?v=2");
   background-size: 760px auto;
   background-repeat: repeat;
 }
@@ -752,7 +752,7 @@ section[id] { scroll-margin-top: 84px; }
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-fast: 180ms;
   --motion-slow: 520ms;
-  --app-ambient-image: url("/static/media/v1/bg-app-aerial-wash.webp");
+  --app-ambient-image: url("/static/media/v1/bg-app-aerial-wash.webp?v=2");
 }
 .app-body { position: relative; }
 .app-body::before {
@@ -779,7 +779,7 @@ section[id] { scroll-margin-top: 84px; }
   background:
     radial-gradient(ellipse at 84% 8%, rgba(118, 87, 117, 0.18), transparent 55%),
     radial-gradient(ellipse at 8% 92%, rgba(168, 121, 63, 0.11), transparent 58%),
-    url("/static/media/v1/texture-contour-light.webp") center / 1100px auto repeat;
+    url("/static/media/v1/texture-contour-light.webp?v=2") center / 1100px auto repeat;
   opacity: 0.40;
   mix-blend-mode: multiply;
   animation: glowDrift 70s ease-in-out infinite alternate;
@@ -815,7 +815,7 @@ body[data-route="workstation"]::after { opacity: 0.18; }
   pointer-events: none;
   background:
     radial-gradient(ellipse at 80% 18%, rgba(118, 87, 117, 0.08), transparent 52%),
-    url("/static/media/v1/texture-contour-light.webp") center / 1080px auto repeat;
+    url("/static/media/v1/texture-contour-light.webp?v=2") center / 1080px auto repeat;
   opacity: 0.30;
   mix-blend-mode: multiply;
   animation: panelDrift 60s ease-in-out infinite alternate;
