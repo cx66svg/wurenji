@@ -1,0 +1,76 @@
+{
+ "date": "2026-12-08",
+ "approved": [
+  {
+   "role": "BG-01 app ambient",
+   "source": "asset1_pale.png",
+   "source_size": [
+    1672,
+    941
+   ],
+   "file": "bg-app-aerial-wash.jpg",
+   "file_size": 128200,
+   "webp": "bg-app-aerial-wash.webp",
+   "webp_size": 53556,
+   "sha256": "e89ce6aa0c86116be0c0c9ac114722f0aa0e8b23a736130b2cb31a695d28e410"
+  },
+  {
+   "role": "BG-04 lab/deliverables paper",
+   "source": "asset5_paper.png",
+   "source_size": [
+    1536,
+    1024
+   ],
+   "file": "bg-lab-survey-paper.jpg",
+   "file_size": 109938,
+   "webp": "bg-lab-survey-paper.webp",
+   "webp_size": 26398,
+   "sha256": "656c648b0b02fa684d01b8f97e379253275acc3a7b6bbd0c9ca44a653661e1cd"
+  },
+  {
+   "role": "BG-06 portal CTA",
+   "source": "asset6_dusk.png",
+   "source_size": [
+    1916,
+    821
+   ],
+   "file": "bg-portal-cta.jpg",
+   "file_size": 144867,
+   "webp": "bg-portal-cta.webp",
+   "webp_size": 74232,
+   "sha256": "2d7905db2966b7167411b1f5b4f45bdbbe83e8b5bbf2e411c4ebc019b8118bd2"
+  },
+  {
+   "role": "BG-07 transparent divider",
+   "source": "asset7_ribbon.png",
+   "source_size": [
+    2172,
+    724
+   ],
+   "file": "bg-contour-ribbon.png",
+   "file_size": 640691,
+   "webp": "bg-contour-ribbon.webp",
+   "webp_size": 321012,
+   "sha256": "c413d04b53b4603f84854890d7bf1cbcc411c25bb94e87cb61c4220c9a86ca0c"
+  }
+ ],
+ "rejected": [
+  {
+   "source": "asset2_sunny.png",
+   "reason": "暖阳河谷，与 BG-02 航片拼接/档案底图规范不符，未采用"
+  },
+  {
+   "source": "asset3_sunny.png",
+   "reason": "暖阳河谷，与 BG-02 航片拼接/档案底图规范不符，未采用"
+  },
+  {
+   "source": "asset4_purple.png",
+   "reason": "紫调日出河谷，与 BG-03 暗色地形规范不符，未采用"
+  }
+ ],
+ "missing": [
+  "BG-02 gallery archive",
+  "BG-03 workstation dark",
+  "BG-05 login paper"
+ ]
+}
