@@ -15,7 +15,7 @@
 - 视觉：浅色编辑式框架 + 深色影像画布；岩层紫 `#765775`、暖瓷白 `#F6F4F0`；顶部文字导航，无固定侧栏。
 - 素材：已接入用户生成的 10 张图片（首屏、登录、4 张场景、2 张等高线纹理、2 个 Logo 方向）；当前 UI 使用 `logo-mark-02`。`hero-02`、`logo-03` 与 4 张 UI 效果图未提供，不影响当前页面。
 - 布局：总览非对称网格、资源档案馆式网格、工作区大图优先、1920/1200/1024 响应式。
-- 功能补齐：图库 Web 导入（ZIP、5–500 张）、账号管理（创建/启停/重置）、操作日志、权限隔离。
+- 功能补齐：图库 Web 导入（ZIP、5–500 张）、账号管理（创建/启停/重置）、**自助注册（默认操作员）**、操作日志、权限隔离。
 - 公网 `https://uav.426tree.top`（8200）已于 2026-12-07 08:12 合并部署为新版；预览 8201 保留独立干净演示数据。
 
 ## 1. 已实现
@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File platform\deploy\stop-public.ps1
 powershell -ExecutionPolicy Bypass -File platform\deploy\backup.ps1
 ```
 
-首次启动会在 `data\config\initial_admin_password.txt` 生成管理员账号与口令（权限 600 语义）；该文件不进入仓库、不在日志或接口中输出。登录后可在「运行控制台」修改口令。
+首次启动会在 `data\config\initial_admin_password.txt` 生成管理员账号与口令（权限 600 语义）；该文件不进入仓库、不在日志或接口中输出。登录后可在「运行控制台」修改口令。登录页同时提供自助注册，注册账号默认操作员；如不希望开放，可设置 `QIYUAN_ALLOW_REGISTRATION=0` 后重启。
 
 ## 5. 数据与可见性
 
