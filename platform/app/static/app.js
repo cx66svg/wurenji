@@ -959,7 +959,7 @@ async function loadGalleryPage(page) {
   const body = $('#gallery-body');
   if (!body) return;
   const query = ($('#gallery-q') || {}).value || '';
-  const data = await api(`/api/gallery?gallery_id=${encodeURIComponent(state.gallery)}&page=${page}&size=12&q=${encodeURIComponent(query)}`);
+  const data = await api(`/api/gallery?gallery_id=${encodeURIComponent(state.gallery)}&page=${page}&size=9&q=${encodeURIComponent(query)}`);
   if (state.route !== 'gallery') return;
   $('#gallery-count').textContent = `${data.total} 张 · ${data.gallery.visibility === 'public' ? '公网演示' : '本地'}`;
   const cards = data.images.map((image, index) => `
