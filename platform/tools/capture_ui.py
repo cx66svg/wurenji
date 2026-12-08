@@ -194,6 +194,9 @@ def main():
                   cdp.evaluate("document.querySelector('#ws-status').innerText"))
         else:
             time.sleep(1.8)
+            cdp.wait_for("(()=>{const i=document.querySelector('#stage-img');"
+                         "return !!(i&&i.complete&&i.naturalWidth>0)})()", 10)
+            time.sleep(0.6)
             print("result:", cdp.evaluate("document.querySelector('#rb-image').textContent"),
                   cdp.evaluate("document.querySelector('#rb-bbox').textContent"),
                   cdp.evaluate("document.querySelector('#rb-score').textContent"))

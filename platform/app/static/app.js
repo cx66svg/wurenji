@@ -704,6 +704,12 @@ function mountCanvas(imageMeta, bbox, allowBox) {
     zoom: 1, panX: 0, panY: 0, fitMode: true, showBox: true,
     showCross: $('#btn-cross').classList.contains('active'),
   };
+  if (!img.complete) {
+    state.canvas.naturalW = imageMeta.width;
+    state.canvas.naturalH = imageMeta.height;
+    fitCanvas();
+    if (bbox) { state.canvas.zoom = Math.max(state.canvas.zoom, 0.85); centerOnBox(); applyCanvas(); }
+  }
   if (img.complete && img.naturalWidth) {
     state.canvas.naturalW = img.naturalWidth;
     state.canvas.naturalH = img.naturalHeight;
