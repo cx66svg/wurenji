@@ -429,6 +429,20 @@ body[data-route="deliverables"] .section-title { --page-band-image: url("/static
 }
 .image-card .ic-thumb { aspect-ratio: auto; flex: 1 1 auto; min-height: 0; }
 .image-card:first-child .ic-thumb { min-height: 0; }
+.image-card .ic-thumb {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(100deg, #F1ECE5 18%, #FBF9F6 38%, #F1ECE5 58%);
+  background-size: 220% 100%;
+  animation: galleryShimmer 1.8s ease-in-out infinite;
+}
+.image-card .ic-thumb.is-loaded { animation: none; background: #F1ECE5; }
+.image-card .ic-thumb img { position: relative; z-index: 1; opacity: 0; transition: opacity 0.32s ease; }
+.image-card .ic-thumb img.is-loaded { opacity: 1; }
+@keyframes galleryShimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
 .image-card:hover { border-color: var(--accent); transform: none; }
 .image-card .ic-id {
   background: rgba(246, 244, 240, 0.92);
@@ -1000,4 +1014,5 @@ body[data-route="workstation"]::after { opacity: 0.18; }
   .login-box,
   .bbox { animation: none !important; }
   .btn, .quick-action, .image-card .ic-thumb img, .scene-card img { transition: none !important; }
+  .image-card .ic-thumb { animation: none !important; }
 }

@@ -959,18 +959,30 @@ async function loadGalleryPage(page) {
   const body = $('#gallery-body');
   if (!body) return;
   const query = ($('#gallery-q') || {}).value || '';
-  const data = await api(`/api/gallery?gallery_id=${encodeURIComponent(state.gallery)}&page=${page}&size=24&q=${encodeURIComponent(query)}`);
+  const data = await api(`/api/gallery?gallery_id=${encodeURIComponent(state.gallery)}&page=${page}&size=12&q=${encodeURIComponent(query)}`);
   if (state.route !== 'gallery') return;
   $('#gallery-count').textContent = `${data.total} 张 · ${data.gallery.visibility === 'public' ? '公网演示' : '本地'}`;
-  const cards = data.images.map((image) => `
+  const cards = data.images.map((image, index) => `
     <button class="image-card" data-action="open-image" data-gallery="${esc(image.gallery_id || state.gallery)}" data-image="${image.image_id}">
-      <div class="ic-thumb"><img src="${esc(image.thumb_url)}" loading="lazy" alt="影像 ${image.image_id}"><span class="ic-id">#${image.image_id}</span></div>
+      <div class="ic-thumb"><img src="${esc(image.thumb_url)}" loading="${index < 4 ? 'eager' : 'lazy'}" fetchpriority="${index < 4 ? 'high' : 'auto'}" decoding="async" alt="影像 ${image.image_id}"><span class="ic-id">#${image.image_id}</span></div>
       <div class="ic-body">
         <div class="ic-name">${esc(image.file_name)}</div>
         <div class="ic-meta"><span>${image.width}×${image.height}</span><span>${esc(image.sha256 || '')}</span></div>
       </div>
     </button>`).join('');
   body.innerHTML = data.images.length ? `<div class="gallery-grid">${cards}</div>` : emptyState('layers', '没有匹配的影像', '调整筛选条件或切换图库版本');
+  $$('.image-card img', body).forEach((img) => {
+    const thumb = img.closest('.ic-thumb');
+    const mark = () => {
+      img.classList.add('is-loaded');
+      if (thumb) thumb.classList.add('is-loaded');
+    };
+    if (img.complete && img.naturalWidth) mark();
+    else {
+      img.addEventListener('load', mark, { once: true });
+      img.addEventListener('error', mark, { once: true });
+    }
+  });
   const pages = Math.max(1, Math.ceil(data.total / data.size));
   const pager = document.createElement('div');
   pager.className = 'pager';
