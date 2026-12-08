@@ -312,6 +312,10 @@ def gallery(request: Request, gallery_id: str = config.DEFAULT_GALLERY_ID,
         images = []
         for row in rows:
             meta = image_meta(conn, gallery_id, row["image_id"])
+            if version["visibility"] == "public":
+                meta["thumb_url"] = (
+                    f"/media/thumbs/{gallery_id}/{row['image_id']}.jpg"
+                    f"?v={row['sha256'][:8]}")
             meta["sha256"] = row["sha256"][:16]
             images.append(meta)
     return {"gallery": {"gallery_id": version["gallery_id"],
@@ -321,6 +325,22 @@ def gallery(request: Request, gallery_id: str = config.DEFAULT_GALLERY_ID,
                         "image_count": version["image_count"],
                         "note": version["note"]},
             "total": total, "page": page, "size": size, "images": images}
+
+
+@app.get("/media/thumbs/{gallery_id}/{image_id}.jpg")
+def public_thumb(gallery_id: str, image_id: int):
+    """Cache-friendly thumbnail for the public demo gallery only."""
+    with db.db() as conn:
+        version = get_gallery(conn, gallery_id, False)
+        if version["visibility"] != "public":
+            raise HTTPException(status_code=404, detail="缩略图不存在")
+        row = conn.execute(
+            "SELECT thumb_path FROM images WHERE gallery_id=? AND image_id=?",
+            (gallery_id, image_id)).fetchone()
+    if not row or not Path(row["thumb_path"]).is_file():
+        raise HTTPException(status_code=404, detail="缩略图不存在")
+    return FileResponse(row["thumb_path"], media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/thumbs/{gallery_id}/{image_id}")
