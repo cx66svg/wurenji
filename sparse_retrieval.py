@@ -1,6 +1,7 @@
 """Bounded full-gallery RootSIFT retrieval for rotated or resized patches."""
 
 import math
+import os
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -161,6 +162,15 @@ def verify_shortlists(images, read_image, patches, candidates, deadline):
     return scored
 
 
+# Per-tile SIFT feature budget for the spatial (tiled) gallery path.
+# 160 was the original hard-coded value; it is far too sparse when the gallery
+# holds ~1000 aerial frames, since SIFT descriptors from a different capture of
+# the same spot only match when the tile carries enough keypoints. Exposed as an
+# env var so the budget can be tuned without a code change; default preserves the
+# previous behaviour exactly.
+TILE_FEATURES = int(os.environ.get("QIYUAN_TILE_FEATURES", "160"))
+
+
 def index_gallery_block(images, indexes, read_image, detector, deadline, spatial,
                         pool=None, tiled_scale=0.65):
     coordinates, descriptors, image_ids, shapes = [], [], [], {}
@@ -176,7 +186,7 @@ def index_gallery_block(images, indexes, read_image, detector, deadline, spatial
         if min(gray.shape) < PATCH_SIZE:
             return None
         if spatial:
-            tile_detector = cv.SIFT_create(nfeatures=160, contrastThreshold=0.015) if pool else detector
+            tile_detector = cv.SIFT_create(nfeatures=TILE_FEATURES, contrastThreshold=0.015) if pool else detector
             points, vectors = tiled_features(gray, tile_detector, deadline, tiled_scale)
         else:
             points, vectors = features(gray, detector, min(0.65, 2200 / max(gray.shape)))
@@ -227,7 +237,7 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
     cv.setNumThreads(1 if workers > 1 else 2)
     cv.setRNGSeed(20261203)
     query_detector = cv.SIFT_create(nfeatures=128, contrastThreshold=0.012)
-    gallery_detector = cv.SIFT_create(nfeatures=160 if spatial else 2800,
+    gallery_detector = cv.SIFT_create(nfeatures=TILE_FEATURES if spatial else 2800,
                                      contrastThreshold=0.015 if spatial else 0.018)
     views = []
     patch_images = []
