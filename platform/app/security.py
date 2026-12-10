@@ -19,9 +19,12 @@ LOGIN_WINDOW_SECONDS = 300
 LOGIN_LOCK_SECONDS = 120
 REGISTER_MAX_PER_WINDOW = 10
 REGISTER_WINDOW_SECONDS = 3600
+PASSWORD_CHANGE_MAX = 30
+PASSWORD_CHANGE_WINDOW_SECONDS = 300
 
 _failures = {}
 _registrations = {}
+_password_changes = {}
 
 
 def hash_password(password: str) -> str:
@@ -126,6 +129,24 @@ def registration_locked(ip: str) -> int:
 
 def note_registration(ip: str):
     _registrations.setdefault(ip, []).append(time.monotonic())
+
+
+def password_change_locked(user_id: int) -> int:
+    now = time.monotonic()
+    items = [t for t in _password_changes.get(user_id, [])
+             if now - t < PASSWORD_CHANGE_WINDOW_SECONDS]
+    _password_changes[user_id] = items
+    if len(items) >= PASSWORD_CHANGE_MAX:
+        return int(PASSWORD_CHANGE_WINDOW_SECONDS - (now - items[-1])) + 1
+    return 0
+
+
+def note_password_change(user_id: int):
+    _password_changes.setdefault(user_id, []).append(time.monotonic())
+
+
+def clear_password_changes(user_id: int):
+    _password_changes.pop(user_id, None)
 
 
 def new_csrf() -> str:

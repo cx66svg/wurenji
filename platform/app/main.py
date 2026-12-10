@@ -312,6 +312,11 @@ def change_password(request: Request, body: dict,
                     _=Depends(require_csrf)):
     old = str(body.get("old_password", ""))
     new = str(body.get("new_password", ""))
+    locked = security.password_change_locked(user["id"])
+    if locked:
+        raise HTTPException(status_code=429,
+                            detail=f"改密尝试过于频繁，请 {locked} 秒后再试")
+    security.note_password_change(user["id"])
     if len(new) < 10:
         raise HTTPException(status_code=422, detail="新口令至少 10 位")
     if not security.verify_password(old, user["password_hash"]):
@@ -319,6 +324,7 @@ def change_password(request: Request, body: dict,
     with db.db() as conn:
         conn.execute("UPDATE users SET password_hash=? WHERE id=?",
                      (security.hash_password(new), user["id"]))
+        security.clear_password_changes(user["id"])
         db.log_event("change_password", user, "", security.client_ip(request),
                      conn=conn)
     return {"ok": True}
