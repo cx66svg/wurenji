@@ -11,6 +11,7 @@ const state = {
   user: null, csrf: '', route: '', worker: null, publicMode: false,
   galleries: [], searchFile: null, currentSearch: null, canvas: null,
   pollTimer: null, batchTimer: null, labTimer: null, clockTimer: null,
+  recordIds: [], reviewId: null, reviewIndex: -1, reviewDraftStatus: 'pending',
 };
 
 const $ = (sel, root) => (root || document).querySelector(sel);
@@ -1235,6 +1236,15 @@ async function renderRecords(page) {
       <input class="input" id="records-q" placeholder="查询图名或检索 ID">
       <button class="btn" id="records-search">${icon('search')}筛选</button>
       <span class="tag" id="records-count">—</span>
+      <span class="filter-sep"></span>
+      <select class="input input-sm" id="records-bulk-status">
+        <option value="confirmed">匹配确认</option>
+        <option value="doubt">匹配存疑</option>
+        <option value="pending">重置待复核</option>
+      </select>
+      <input class="input input-sm" id="records-bulk-note" placeholder="批量备注（可选）" maxlength="500">
+      <button class="btn btn-sm" id="records-bulk-apply">批量应用</button>
+      <span class="tag" id="records-bulk-count">选中 0</span>
     </div>
     <section class="panel"><div id="records-body">${loading('读取定位档案')}</div></section>
   </div>`;
@@ -1251,9 +1261,10 @@ async function loadRecords(page) {
   const query = $('#records-q').value;
   const data = await api(`/api/history?page=${page}&size=20&status=${encodeURIComponent(status)}&q=${encodeURIComponent(query)}`);
   if (state.route !== 'records') return;
-  $('#records-count').textContent = `${data.total} 条`;
+  state.recordIds = data.searches.map((row) => row.id);
   const rows = data.searches.length ? data.searches.map((row) => `
     <tr class="clickable" data-action="open-record" data-id="${esc(row.id)}">
+      <td class="check-cell"><input type="checkbox" data-select="${esc(row.id)}" aria-label="选择记录"></td>
       <td class="num">${fmtTime(row.created_at)}</td>
       <td class="mono">${esc(row.query_name)}</td>
       <td>${statusTag(row.status)}</td>
@@ -1262,10 +1273,10 @@ async function loadRecords(page) {
       <td class="mono">${row.bbox ? row.bbox.join(',') : '—'}</td>
       <td class="num">${fmtMs(row.elapsed_ms)}</td>
       <td>${reviewTag(row.review_status)}</td>
-    </tr>`).join('') : '<tr class="empty-row"><td colspan="8">暂无定位档案</td></tr>';
+    </tr>`).join('') : '<tr class="empty-row"><td colspan="9">暂无定位档案</td></tr>';
   body.innerHTML = `
     <table class="data">
-      <thead><tr><th>时间</th><th>查询图</th><th>状态</th><th>来源图</th><th>分数</th><th>定位框</th><th>耗时</th><th>复核</th></tr></thead>
+      <thead><tr><th class="check-cell"><input type="checkbox" id="records-all" aria-label="全选"></th><th>时间</th><th>查询图</th><th>状态</th><th>来源图</th><th>分数</th><th>定位框</th><th>耗时</th><th>复核</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="pager"><span class="pg-info">共 ${data.total} 条 · 第 ${data.page} 页</span>
@@ -1277,6 +1288,53 @@ async function loadRecords(page) {
   const prev = $('#records-prev'); const next = $('#records-next');
   if (prev) prev.addEventListener('click', () => loadRecords(data.page - 1));
   if (next) next.addEventListener('click', () => loadRecords(data.page + 1));
+  bindRecordSelection(data.page);
+}
+
+async function bindRecordSelection(page) {
+  const boxes = $$('[data-select]');
+  const all = $('#records-all');
+  const count = $('#records-bulk-count');
+  const sync = () => {
+    const selected = boxes.filter((box) => box.checked).length;
+    if (count) count.textContent = `选中 ${selected}`;
+    if (all) {
+      all.checked = boxes.length > 0 && selected === boxes.length;
+      all.indeterminate = selected > 0 && selected < boxes.length;
+    }
+  };
+  boxes.forEach((box) => {
+    box.addEventListener('click', (event) => event.stopPropagation());
+    box.addEventListener('change', sync);
+  });
+  if (all) {
+    all.addEventListener('click', (event) => event.stopPropagation());
+    all.addEventListener('change', () => {
+      boxes.forEach((box) => { box.checked = all.checked; });
+      sync();
+    });
+  }
+  const apply = $('#records-bulk-apply');
+  if (apply) {
+    apply.addEventListener('click', async () => {
+      const ids = boxes.filter((box) => box.checked).map((box) => box.dataset.select);
+      if (!ids.length) { toast('请先勾选记录', 'warn'); return; }
+      apply.disabled = true;
+      try {
+        const result = await api('/api/history/review-batch', { method: 'POST', body: {
+          ids,
+          status: $('#records-bulk-status').value,
+          note: $('#records-bulk-note').value || '',
+        } });
+        toast(`已更新 ${result.updated} 条${result.skipped ? `，跳过 ${result.skipped} 条` : ''}`);
+        loadRecords(page);
+      } catch (error) {
+        toast(error.message, 'error');
+        apply.disabled = false;
+      }
+    });
+  }
+  sync();
 }
 
 async function openRecordModal(searchId) {
@@ -1304,6 +1362,9 @@ async function openRecordModal(searchId) {
       return `<div class="bbox" style="left:${(x / boxW) * 100}%;top:${(y / boxH) * 100}%;width:${(w / boxW) * 100}%;height:${(h / boxH) * 100}%"></div>`;
     })() : '';
     state.reviewRevision = record.review_revision || 0;
+    state.reviewId = record.id;
+    state.reviewDraftStatus = record.review_status || 'pending';
+    state.reviewIndex = (state.recordIds || []).indexOf(record.id);
     openModal(`定位档案 ${record.id}`, `
       <div style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,0.65fr);gap:14px">
         <div>
@@ -1337,12 +1398,16 @@ async function openRecordModal(searchId) {
             </div>
             <textarea class="input" id="review-note" placeholder="复核备注（可选）" style="width:100%;height:58px;margin-top:8px;resize:vertical">${esc(record.review_note || '')}</textarea>
             <div class="small muted" style="margin-top:4px">当前：${reviewTag(record.review_status)} ${record.reviewed_at ? '· ' + fmtTime(record.reviewed_at) : ''} · 修订 ${record.review_revision || 0}</div>
+            <div class="small muted" style="margin-top:4px">快捷键：← / → 切条 · 1 确认 · 2 存疑 · 3 待复核 · Enter 保存</div>
             <div id="review-history" class="review-history"><span class="muted">读取复核历史…</span></div>
           </div>
         </div>
       </div>`);
     $$('#modal-body [data-review]').forEach((button) => {
-      button.addEventListener('click', () => saveReview(button.dataset.id, button.dataset.review));
+      button.addEventListener('click', () => {
+        state.reviewDraftStatus = button.dataset.review;
+        saveReview(button.dataset.id, button.dataset.review);
+      });
     });
     $('#export-record').addEventListener('click', () => downloadJson(record, `record-${record.id}.json`));
     loadReviewHistory(record.id);
@@ -1642,6 +1707,7 @@ async function renderConsole() {  const view = $('#view');
       <td class="nowrap">
         <button class="btn btn-sm" data-user-toggle="${account.id}" ${account.id === state.user.id ? 'disabled' : ''}>${account.is_active ? '停用' : '启用'}</button>
         <button class="btn btn-sm" data-user-reset="${account.id}" data-username="${esc(account.username)}">重置口令</button>
+        <button class="btn btn-sm" data-user-delete="${account.id}" data-username="${esc(account.username)}" ${account.id === state.user.id ? 'disabled' : ''}>删除</button>
       </td>
     </tr>`).join('') : '<tr class="empty-row"><td colspan="7">暂无账号</td></tr>';
   view.innerHTML = `
@@ -1730,6 +1796,16 @@ async function renderConsole() {  const view = $('#view');
   });
   $$('[data-user-reset]').forEach((button) => {
     button.addEventListener('click', () => openResetPassword(button.dataset.userReset, button.dataset.username));
+  });
+  $$('[data-user-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!window.confirm(`删除账号 ${button.dataset.username}？历史记录与审计会保留，账号将无法登录。`)) return;
+      try {
+        await api(`/api/users/${button.dataset.userDelete}`, { method: 'DELETE' });
+        toast('账号已删除（历史保留）');
+        renderConsole();
+      } catch (error) { toast(error.message, 'error'); }
+    });
   });
 }
 
@@ -1920,7 +1996,29 @@ function bindGlobal() {
     }
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !$('#modal').hidden) closeModal();
+    if (event.key === 'Escape' && !$('#modal').hidden) { closeModal(); return; }
+    if ($('#modal').hidden || event.target.closest('input, textarea, select')) return;
+    if (!state.reviewId) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const ids = state.recordIds || [];
+      if (!ids.length || state.reviewIndex < 0) return;
+      const next = state.reviewIndex + (event.key === 'ArrowRight' ? 1 : -1);
+      if (next < 0 || next >= ids.length) return;
+      event.preventDefault();
+      openRecordModal(ids[next]);
+      return;
+    }
+    const statusKey = { '1': 'confirmed', '2': 'doubt', '3': 'pending' }[event.key];
+    if (statusKey) {
+      event.preventDefault();
+      state.reviewDraftStatus = statusKey;
+      saveReview(state.reviewId, statusKey);
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveReview(state.reviewId, state.reviewDraftStatus || 'pending');
+    }
   });
   window.addEventListener('hashchange', routeFromHash);
 }

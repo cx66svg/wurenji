@@ -907,6 +907,50 @@ def history_detail(search_id: str, request: Request,
     return payload
 
 
+@app.post("/api/history/review-batch")
+def review_batch(request: Request, body: dict,
+                 user=Depends(security.current_user),
+                 _=Depends(require_csrf)):
+    ids = body.get("ids")
+    if not isinstance(ids, list) or not ids:
+        raise HTTPException(status_code=422, detail="请选择要复核的记录")
+    ids = list(dict.fromkeys(str(value) for value in ids))
+    if len(ids) > 200:
+        raise HTTPException(status_code=422, detail="单次批量复核不得超过 200 条")
+    status = str(body.get("status", "confirmed"))
+    if status not in ("pending", "confirmed", "doubt"):
+        raise HTTPException(status_code=422, detail="复核状态无效")
+    note = str(body.get("note", ""))[:500]
+    updated = skipped = 0
+    with db.db() as conn:
+        for search_id in ids:
+            row = conn.execute("SELECT * FROM searches WHERE id=?",
+                               (search_id,)).fetchone()
+            if not row:
+                skipped += 1
+                continue
+            try:
+                get_gallery(conn, row["gallery_id"], is_public(request))
+            except HTTPException:
+                skipped += 1
+                continue
+            if user["role"] != "admin" and row["user_id"] != user["id"]:
+                skipped += 1
+                continue
+            revision = row["review_revision"] + 1
+            conn.execute(
+                "UPDATE searches SET review_status=?, review_note=?, reviewed_at=?, "
+                "reviewed_by=?, review_revision=? WHERE id=?",
+                (status, note, db.now(), user["id"], revision, search_id))
+            db.log_event(
+                "review", user,
+                f"search={search_id} status={status} revision={revision} "
+                f"batch=1 note={note[:100]}",
+                security.client_ip(request), conn=conn)
+            updated += 1
+    return {"ok": True, "updated": updated, "skipped": skipped, "status": status}
+
+
 @app.get("/api/history/{search_id}/reviews")
 def history_reviews(search_id: str, request: Request,
                     user=Depends(security.current_user)):
@@ -1289,7 +1333,8 @@ def user_row(row):
 def list_users(request: Request, user=Depends(security.current_user)):
     user_admin_only(request, user)
     with db.db() as conn:
-        rows = conn.execute("SELECT * FROM users ORDER BY id").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM users WHERE deleted_at IS NULL ORDER BY id").fetchall()
     return {"users": [user_row(row) for row in rows]}
 
 
@@ -1330,15 +1375,17 @@ def toggle_user(user_id: int, request: Request,
                 _=Depends(require_csrf)):
     user_admin_only(request, user)
     with db.db() as conn:
-        target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        target = conn.execute(
+            "SELECT * FROM users WHERE id=? AND deleted_at IS NULL",
+            (user_id,)).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="账号不存在")
         if target["id"] == user["id"]:
             raise HTTPException(status_code=400, detail="不能停用当前登录账号")
         if target["role"] == "admin" and target["is_active"]:
             admins = conn.execute(
-                "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND is_active=1"
-            ).fetchone()["n"]
+                "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND is_active=1 "
+                "AND deleted_at IS NULL").fetchone()["n"]
             if admins <= 1:
                 raise HTTPException(status_code=400, detail="不能停用最后一个管理员")
         conn.execute("UPDATE users SET is_active=? WHERE id=?",
@@ -1347,6 +1394,35 @@ def toggle_user(user_id: int, request: Request,
                      f"username={target['username']} active={0 if target['is_active'] else 1}",
                      security.client_ip(request), conn=conn)
     return {"ok": True, "is_active": not bool(target["is_active"])}
+
+
+@app.delete("/api/users/{user_id}")
+def delete_user(user_id: int, request: Request,
+                user=Depends(security.current_user),
+                _=Depends(require_csrf)):
+    """Soft delete: keep historical searches/audit, revoke login."""
+    user_admin_only(request, user)
+    with db.db() as conn:
+        target = conn.execute(
+            "SELECT * FROM users WHERE id=? AND deleted_at IS NULL",
+            (user_id,)).fetchone()
+        if not target:
+            raise HTTPException(status_code=404, detail="账号不存在")
+        if target["id"] == user["id"]:
+            raise HTTPException(status_code=400, detail="不能删除当前登录账号")
+        if target["role"] == "admin" and target["is_active"]:
+            admins = conn.execute(
+                "SELECT COUNT(*) AS n FROM users WHERE role='admin' AND is_active=1 "
+                "AND deleted_at IS NULL").fetchone()["n"]
+            if admins <= 1:
+                raise HTTPException(status_code=400, detail="不能删除最后一个管理员")
+        conn.execute(
+            "UPDATE users SET is_active=0, deleted_at=? WHERE id=?",
+            (db.now(), user_id))
+        db.log_event("user_delete", user,
+                     f"username={target['username']} soft_delete=1",
+                     security.client_ip(request), conn=conn)
+    return {"ok": True, "deleted": True}
 
 
 @app.post("/api/users/{user_id}/reset-password")
@@ -1358,7 +1434,9 @@ def reset_user_password(user_id: int, request: Request, body: dict,
     if len(password) < 10:
         raise HTTPException(status_code=422, detail="新口令至少 10 位")
     with db.db() as conn:
-        target = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        target = conn.execute(
+            "SELECT * FROM users WHERE id=? AND deleted_at IS NULL",
+            (user_id,)).fetchone()
         if not target:
             raise HTTPException(status_code=404, detail="账号不存在")
         conn.execute("UPDATE users SET password_hash=? WHERE id=?",

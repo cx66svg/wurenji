@@ -85,6 +85,7 @@
     <tr><td><span class="method">GET</span></td><td><code>/api/history</code></td><td>定位档案分页；支持状态/关键字</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/history/{search_id}</code></td><td>单条档案与 Top-5 候选</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/history/{search_id}/review</code></td><td>复核结论、备注、修订号冲突 409</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/history/review-batch</code></td><td>批量复核（≤200 条）；逐条写修订与历史</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/history/{search_id}/reviews</code></td><td>复核历史</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/reports/searches.csv</code></td><td>检索台账 CSV（UTF-8 BOM、防注入）</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/reports/searches.json</code></td><td>检索台账 JSON</td></tr>
@@ -102,6 +103,7 @@
     <tr><td><span class="method">GET</span></td><td><code>/api/users</code></td><td>账号列表；管理员；公网 403</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/users</code></td><td>创建账号；管理员；公网 403</td></tr>
     <tr><td><span class="method">PUT</span></td><td><code>/api/users/{id}/toggle</code></td><td>启用/停用账号；不能停用自己</td></tr>
+    <tr><td><span class="method">DELETE</span></td><td><code>/api/users/{id}</code></td><td>软删除账号；保留历史与审计；不能删除自己/最后管理员</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/users/{id}/reset-password</code></td><td>管理员重置口令</td></tr>
   </table></section>
 

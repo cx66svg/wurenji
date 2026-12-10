@@ -1052,3 +1052,9 @@ body[data-route="workstation"]::after { opacity: 0.18; }
 .review-event span:first-child { font-variant-numeric: tabular-nums; }
 
 .page-narrow { max-width: 980px; }
+
+/* records batch review */
+.check-cell { width: 30px; text-align: center; padding-left: 8px !important; padding-right: 4px !important; }
+.check-cell input { width: 13px; height: 13px; accent-color: var(--accent); cursor: pointer; }
+.filter-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.input-sm { height: 32px; padding: 0 8px; font-size: 11px; min-width: 96px; }

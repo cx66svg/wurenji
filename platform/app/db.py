@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('admin', 'operator')),
     is_active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
-    last_login_at TEXT
+    last_login_at TEXT,
+    deleted_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS gallery_versions (
@@ -164,6 +165,9 @@ def migrate(conn):
     if "visibility" not in columns("gallery_versions"):
         conn.execute("ALTER TABLE gallery_versions ADD COLUMN visibility TEXT "
                      "NOT NULL DEFAULT 'private'")
+    user_columns = columns("users")
+    if "deleted_at" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN deleted_at TEXT")
     search_columns = columns("searches")
     additions = {
         "review_status": "TEXT NOT NULL DEFAULT 'pending'",
