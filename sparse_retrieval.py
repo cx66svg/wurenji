@@ -171,6 +171,14 @@ def verify_shortlists(images, read_image, patches, candidates, deadline):
 TILE_FEATURES = int(os.environ.get("QIYUAN_TILE_FEATURES", "160"))
 
 
+# Minimum inlier count for a geometric fit to be promoted to the query's first
+# choice. Was hard-coded 5. Lowering it lets weaker-but-still-verified fits win,
+# which helps when the patch and gallery were captured under different exposure
+# and only a few keypoints survive; the risk is admitting false positives that
+# displace an already-correct top-1. Default 5 preserves the previous behaviour.
+FIRST_CHOICE_MIN_INLIERS = int(os.environ.get("QIYUAN_FIRST_CHOICE_MIN_INLIERS", "5"))
+
+
 def index_gallery_block(images, indexes, read_image, detector, deadline, spatial,
                         pool=None, tiled_scale=0.65):
     coordinates, descriptors, image_ids, shapes = [], [], [], {}
@@ -357,7 +365,8 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
             best_score, agreement, best = shortlist_scores[0]
             default_score = next((score for score, _, hit in shortlist_scores if hit[3] == first[3]), 0.0)
             threshold = 0.76 if best[0] == 3 else 0.62
-            if agreement >= threshold and (first[0] < 5 or best_score >= default_score + 0.06):
+            if agreement >= threshold and (first[0] < FIRST_CHOICE_MIN_INLIERS
+                                           or best_score >= default_score + 0.06):
                 first = best
                 shortlist[:] = [best, *(row for row in shortlist if row[3] != best[3])]
                 verified.append(queries[index]["query_id"])
@@ -365,7 +374,7 @@ def retrieve_sparse(images, queries, read_image, read_patch, baseline, hints, de
         count, _, _, image_index, x, y, original, _ = first
         rank = baseline[2 * index]["ranking"]
         found = [images[-hit[3]]["image_id"] for hit in shortlist]
-        if count >= 5 or confirmed:
+        if count >= FIRST_CHOICE_MIN_INLIERS or confirmed:
             ranking = [*found, *rank]
             predictions[2 * index + 1] = {
                 **baseline[2 * index + 1], "image_id": images[-image_index]["image_id"],
