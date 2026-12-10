@@ -1333,6 +1333,7 @@ async function openRecordModal(searchId) {
               <button class="btn btn-sm ${record.review_status === 'confirmed' ? 'btn-primary' : ''}" data-review="confirmed" data-id="${esc(record.id)}">${icon('check')}匹配确认</button>
               <button class="btn btn-sm ${record.review_status === 'doubt' ? 'btn-primary' : ''}" data-review="doubt" data-id="${esc(record.id)}">${icon('alert')}匹配存疑</button>
               <button class="btn btn-sm" data-review="pending" data-id="${esc(record.id)}">重置待复核</button>
+              <button class="btn btn-sm" id="export-record">导出当前条 JSON</button>
             </div>
             <textarea class="input" id="review-note" placeholder="复核备注（可选）" style="width:100%;height:58px;margin-top:8px;resize:vertical">${esc(record.review_note || '')}</textarea>
             <div class="small muted" style="margin-top:4px">当前：${reviewTag(record.review_status)} ${record.reviewed_at ? '· ' + fmtTime(record.reviewed_at) : ''} · 修订 ${record.review_revision || 0}</div>
@@ -1343,6 +1344,7 @@ async function openRecordModal(searchId) {
     $$('#modal-body [data-review]').forEach((button) => {
       button.addEventListener('click', () => saveReview(button.dataset.id, button.dataset.review));
     });
+    $('#export-record').addEventListener('click', () => downloadJson(record, `record-${record.id}.json`));
     loadReviewHistory(record.id);
   } catch (error) {
     toast(error.message, 'error');
@@ -1382,6 +1384,18 @@ async function loadReviewHistory(searchId) {
   } catch (error) {
     if (document.body.contains(box)) box.innerHTML = '<span class="muted">复核历史读取失败</span>';
   }
+}
+
+function downloadJson(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ---------------------------------------------------------------- lab */
