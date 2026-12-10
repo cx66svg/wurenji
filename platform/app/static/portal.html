@@ -8,7 +8,7 @@
 <link rel="preload" as="image" href="/static/media/v1/hero-main-01.webp?v=2" type="image/webp">
 <link rel="stylesheet" href="/static/style.css?v=2">
 <link rel="stylesheet" href="/static/portal.css?v=2">
-<link rel="stylesheet" href="/static/theme-editorial.css?v=11">
+<link rel="stylesheet" href="/static/theme-editorial.css?v=12">
 </head>
 <body class="portal-body">
 <header class="portal-top">
@@ -25,13 +25,13 @@
     <a href="#boundary">数据说明</a>
   </nav>
   <div class="portal-actions">
-    <span class="portal-version">V0.1 · 公网预览</span>
+    <span class="portal-version">V1.0 · 公网</span>
     <a class="btn btn-primary" href="/app">进入工作台</a>
   </div>
 </header>
 
 <section class="hero">
-  <img class="hero-bg" src="/static/media/v1/hero-main-01.webp?v=2" alt="AI 生成的航拍示意影像（非真实航拍数据）" fetchpriority="high">
+  <img class="hero-bg" src="/static/media/v1/hero-main-01.webp?v=2" alt="航拍示意影像（非真实航拍数据）" fetchpriority="high">
   <div class="hero-scrim"></div>
   <div class="hero-grid"></div>
   <div class="hero-content">
@@ -45,11 +45,11 @@
     <dl class="hero-facts">
       <div><dt>输入</dt><dd>128 × 128 局部图块</dd></div>
       <div><dt>输出</dt><dd>来源图 · Top-5 · 像素框</dd></div>
-      <div><dt>运行</dt><dd>CPU 推理 · 任务留痕</dd></div>
+      <div><dt>运行</dt><dd>本地 GPU/CPU 推理 · 任务留痕</dd></div>
     </dl>
   </div>
   <div class="hero-index"><span>01</span> / 04</div>
-  <div class="hero-caption">AI 生成示意影像 · 非真实航拍数据</div>
+  <div class="hero-caption">装饰示意影像 · 非真实航拍数据</div>
 </section>
 
 <section id="capability" class="section section-capability">
@@ -106,7 +106,7 @@
   </header>
   <div class="scene-grid">
     <figure class="scene-card">
-      <img src="/static/media/v1/scene-urban-01.webp?v=2" alt="AI 生成的城市航拍示意影像" loading="lazy">
+      <img src="/static/media/v1/scene-urban-01.webp?v=2" alt="城市航拍示意影像" loading="lazy">
       <figcaption>
         <span class="scene-no">01 / URBAN</span>
         <h3>城市更新</h3>
@@ -114,7 +114,7 @@
       </figcaption>
     </figure>
     <figure class="scene-card">
-      <img src="/static/media/v1/scene-forest-01.webp?v=2" alt="AI 生成的林地航拍示意影像" loading="lazy">
+      <img src="/static/media/v1/scene-forest-01.webp?v=2" alt="林地航拍示意影像" loading="lazy">
       <figcaption>
         <span class="scene-no">02 / FOREST</span>
         <h3>林地巡护</h3>
@@ -122,7 +122,7 @@
       </figcaption>
     </figure>
     <figure class="scene-card">
-      <img src="/static/media/v1/scene-coast-01.webp?v=2" alt="AI 生成的海岸航拍示意影像" loading="lazy">
+      <img src="/static/media/v1/scene-coast-01.webp?v=2" alt="海岸航拍示意影像" loading="lazy">
       <figcaption>
         <span class="scene-no">03 / COAST</span>
         <h3>海岸核查</h3>
@@ -130,7 +130,7 @@
       </figcaption>
     </figure>
     <figure class="scene-card">
-      <img src="/static/media/v1/scene-farmland-01.webp?v=2" alt="AI 生成的农田航拍示意影像" loading="lazy">
+      <img src="/static/media/v1/scene-farmland-01.webp?v=2" alt="农田航拍示意影像" loading="lazy">
       <figcaption>
         <span class="scene-no">04 / FARMLAND</span>
         <h3>农田整治</h3>
@@ -142,7 +142,7 @@
 
 <section id="workflow" class="section section-workflow">
   <div class="workflow-media">
-    <img src="/static/media/v1/scene-forest-01.webp?v=2" alt="AI 生成的林地航拍示意影像">
+    <img src="/static/media/v1/scene-forest-01.webp?v=2" alt="林地航拍示意影像">
     <div class="workflow-patch" aria-hidden="true"><span>QUERY 128×128</span></div>
     <div class="workflow-pin" aria-hidden="true"></div>
     <div class="workflow-readout">
@@ -180,7 +180,7 @@
   <div class="boundary-grid">
     <article>
       <h3>公网演示数据</h3>
-      <p>公开门户与公网工作站只使用程序化合成图库与 AI 生成装饰影像；官方训练/验证影像、查询图块与标签不进入公网展示范围。</p>
+      <p>公开门户与公网工作站只使用程序化合成图库与装饰示意影像；官方训练/验证影像、查询图块与标签不进入公网展示范围。</p>
     </article>
     <article>
       <h3>坐标含义</h3>
@@ -198,7 +198,7 @@
 </section>
 
 <section class="portal-cta" id="start" aria-labelledby="cta-title">
-  <img class="portal-cta-bg" src="/static/media/v1/bg-portal-cta.webp?v=2" alt="AI 生成的黄昏河谷示意影像">
+  <img class="portal-cta-bg" src="/static/media/v1/bg-portal-cta.webp?v=2" alt="黄昏河谷示意影像">
   <div class="portal-cta-scrim"></div>
   <div class="portal-cta-inner">
     <p class="eyebrow">START / 进入工作流</p>
@@ -208,7 +208,7 @@
       <a class="btn btn-primary btn-lg" href="/app">进入影像定位工作站</a>
       <a class="btn btn-ghost btn-lg" href="#capability">查看能力边界</a>
     </div>
-    <span class="portal-cta-meta">V1.0 · CPU 工作站 · 真实引擎</span>
+    <span class="portal-cta-meta">V1.0 · 本地 GPU/CPU · 真实检索</span>
   </div>
 </section>
 
@@ -217,8 +217,8 @@
     <span class="brand-mark"><img class="brand-logo" src="/static/media/v1/logo-mark-02-128.png" alt=""></span>
     <span class="brand-text"><strong>启元</strong><small>无人机航拍图搜图平台 V1.0</small></span>
   </div>
-  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · AI 生成装饰影像</p>
-  <p class="foot-meta">V0.1 公网预览 · 426tree</p>
+  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · 装饰示意影像</p>
+  <p class="foot-meta"><a href="/docs">接口文档</a> · <a href="/healthz">健康检查</a> · V1.0 · 426tree</p>
 </footer>
 </body>
 </html>

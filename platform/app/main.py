@@ -20,13 +20,15 @@ import cv2 as cv
 import numpy as np
 from fastapi import (Depends, FastAPI, File, Form, HTTPException, Request,
                      UploadFile)
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, security
 
 app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION,
-              docs_url=None, redoc_url=None, openapi_url=None)
+              docs_url=None, redoc_url=None, openapi_url="/openapi.json")
+app.add_middleware(GZipMiddleware, minimum_size=600)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
@@ -170,6 +172,7 @@ def serialize_job(conn, job, with_items=True):
 
 
 @app.get("/api/health")
+@app.get("/healthz", include_in_schema=False)
 def health(request: Request):
     try:
         with db.db() as conn:
@@ -184,8 +187,14 @@ def health(request: Request):
     except Exception:
         images = 0
         ok = False
-    return {"status": "ok" if ok else "error", "app": config.APP_NAME,
-            "version": config.APP_VERSION, "images": images, "time": db.now()}
+    payload = {"status": "ok" if ok else "error", "app": config.APP_NAME,
+               "version": config.APP_VERSION, "images": images, "time": db.now()}
+    return JSONResponse(payload, status_code=200 if ok else 503)
+
+
+@app.get("/docs", include_in_schema=False)
+def api_docs():
+    return FileResponse(STATIC_DIR / "docs.html", media_type="text/html")
 
 
 # ---------------------------------------------------------------- auth
@@ -839,6 +848,7 @@ def serialize_search(conn, row, with_items=False):
         "review_status": row["review_status"],
         "review_note": row["review_note"],
         "reviewed_at": row["reviewed_at"],
+        "review_revision": row["review_revision"],
     }
     if row["image_id"]:
         payload["top_image"] = image_meta(conn, row["gallery_id"], row["image_id"])
@@ -897,6 +907,24 @@ def history_detail(search_id: str, request: Request,
     return payload
 
 
+@app.get("/api/history/{search_id}/reviews")
+def history_reviews(search_id: str, request: Request,
+                    user=Depends(security.current_user)):
+    with db.db() as conn:
+        row = conn.execute("SELECT * FROM searches WHERE id=?",
+                           (search_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="检索记录不存在")
+        get_gallery(conn, row["gallery_id"], is_public(request))
+        if user["role"] != "admin" and row["user_id"] != user["id"]:
+            raise HTTPException(status_code=403, detail="无权访问该记录")
+        events = conn.execute(
+            "SELECT ts, username, detail FROM events WHERE action='review' "
+            "AND detail LIKE ? ORDER BY id DESC LIMIT 50",
+            (f"%search={search_id}%",)).fetchall()
+    return {"reviews": [dict(event) for event in events]}
+
+
 @app.post("/api/history/{search_id}/review")
 def review_search(search_id: str, request: Request, body: dict,
                   user=Depends(security.current_user),
@@ -905,6 +933,7 @@ def review_search(search_id: str, request: Request, body: dict,
     if status not in ("pending", "confirmed", "doubt"):
         raise HTTPException(status_code=422, detail="复核状态无效")
     note = str(body.get("note", ""))[:500]
+    expected = body.get("revision")
     with db.db() as conn:
         row = conn.execute("SELECT * FROM searches WHERE id=?",
                            (search_id,)).fetchone()
@@ -913,13 +942,26 @@ def review_search(search_id: str, request: Request, body: dict,
         get_gallery(conn, row["gallery_id"], is_public(request))
         if user["role"] != "admin" and row["user_id"] != user["id"]:
             raise HTTPException(status_code=403, detail="无权复核该记录")
+        if expected is not None:
+            try:
+                expected = int(expected)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail="复核修订号无效")
+            if expected != row["review_revision"]:
+                raise HTTPException(
+                    status_code=409,
+                    detail="该记录已被他人更新，请刷新后重试")
+        revision = row["review_revision"] + 1
         conn.execute(
             "UPDATE searches SET review_status=?, review_note=?, reviewed_at=?, "
-            "reviewed_by=? WHERE id=?",
-            (status, note, db.now(), user["id"], search_id))
-        db.log_event("review", user, f"search={search_id} status={status}",
-                     security.client_ip(request), conn=conn)
-    return {"ok": True, "review_status": status, "note": note}
+            "reviewed_by=?, review_revision=? WHERE id=?",
+            (status, note, db.now(), user["id"], revision, search_id))
+        db.log_event(
+            "review", user,
+            f"search={search_id} status={status} revision={revision} "
+            f"note={note[:120]}", security.client_ip(request), conn=conn)
+    return {"ok": True, "review_status": status, "note": note,
+            "revision": revision}
 
 
 # ---------------------------------------------------------------- reports
@@ -1154,7 +1196,7 @@ def dashboard(request: Request, user=Depends(security.current_user)):
 
 def engine_public_info():
     return {
-        "name": "航拍图块检索与定位引擎（CPU）",
+        "name": "航拍图块检索与定位引擎（本地 GPU/CPU）",
         "pipeline": "稀疏像素锚点 → 缩略图模板匹配 → 原图精匹配",
         "params": config.ENGINE_PARAMS,
         "index_mode": "无持久化向量索引；每次任务按图库版本全库扫描，"
@@ -1385,6 +1427,18 @@ def portal():
 
 @app.get("/app")
 def index():
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/login", include_in_schema=False)
+def login_page():
+    return FileResponse(STATIC_DIR / "index.html", media_type="text/html",
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.get("/register", include_in_schema=False)
+def register_page():
     return FileResponse(STATIC_DIR / "index.html", media_type="text/html",
                         headers={"Cache-Control": "no-store"})
 

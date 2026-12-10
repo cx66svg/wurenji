@@ -2,7 +2,7 @@
 
 航拍影像空间定位工作站：上传局部图块，检索来源大图，返回 Top-5 来源图号、Top-1 像素定位框与相似度分数。
 
-- 当前阶段：**V0.1 公网预览**（2026-12-07）
+- 当前阶段：**V1.0 正式版**（2026-12-10）
 - 正式名称：启元·无人机航拍图搜图平台 V1.0
 - 本地：<http://127.0.0.1:8200>
 - 公网：<https://uav.426tree.top>（Cloudflare 命名隧道 `qiyuan-uav`，源站只绑 127.0.0.1:8200）
@@ -15,8 +15,8 @@
 - 视觉：浅色编辑式框架 + 深色影像画布；岩层紫 `#765775`、暖瓷白 `#F6F4F0`；顶部文字导航，无固定侧栏。
 - 素材：已接入用户生成的 10 张图片（首屏、登录、4 张场景、2 张等高线纹理、2 个 Logo 方向）；当前 UI 使用 `logo-mark-02`。`hero-02`、`logo-03` 与 4 张 UI 效果图未提供，不影响当前页面。
 - 布局：总览非对称网格、资源档案馆式网格、工作区大图优先、1920/1200/1024 响应式。
-- 功能补齐：图库 Web 导入（ZIP、5–500 张）、账号管理（创建/启停/重置）、**自助注册（默认操作员）**、操作日志、权限隔离。
-- 公网 `https://uav.426tree.top`（8200）已于 2026-12-07 08:12 合并部署为新版；预览 8201 保留独立干净演示数据。
+- 功能补齐：图库 Web 导入（ZIP、5–500 张）、账号管理（创建/启停/重置）、操作日志、权限隔离。
+- 公网 `https://uav.426tree.top`（8200）在预览验收后合并部署；部署前仍保持改版前版本。
 
 ## 1. 已实现
 
@@ -61,7 +61,7 @@ qiyuan-uav/
 - Python 3.12.15：`D:\qiyuan-uav-python\Scripts\python.exe`（到现有 Python 环境的 ASCII 路径联接，规避 PowerShell 对中文路径的解析问题）
 - FastAPI 0.162.2 / Starlette 1.10 / Uvicorn 0.54 / PyJWT / python-multipart
 - NumPy 2.5.4 / OpenCV 5.0 / Pillow / reportlab 5.1.3 / psutil
-- SQLite（WAL）；端口 8200；CPU 推理
+- SQLite（WAL）；端口 8200；本地 GPU/CPU 推理
 
 > **待办**：依赖下载受阻期间复用了本机已有 Python 环境。冻结前应使用 `platform/requirements.txt` 建立平台独立 venv，并重跑本文档中的测试。此项已列入《已知限制与下一步》。
 
@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File platform\deploy\stop-public.ps1
 powershell -ExecutionPolicy Bypass -File platform\deploy\backup.ps1
 ```
 
-首次启动会在 `data\config\initial_admin_password.txt` 生成管理员账号与口令（权限 600 语义）；该文件不进入仓库、不在日志或接口中输出。登录后可在「运行控制台」修改口令。登录页同时提供自助注册，注册账号默认操作员；如不希望开放，可设置 `QIYUAN_ALLOW_REGISTRATION=0` 后重启。
+首次启动会在 `data\config\initial_admin_password.txt` 生成管理员账号与口令（权限 600 语义）；该文件不进入仓库、不在日志或接口中输出。登录后可在「运行控制台」修改口令。
 
 ## 5. 数据与可见性
 

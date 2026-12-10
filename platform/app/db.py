@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS searches (
     review_status TEXT NOT NULL DEFAULT 'pending',
     review_note TEXT NOT NULL DEFAULT '',
     reviewed_at TEXT,
-    reviewed_by INTEGER
+    reviewed_by INTEGER,
+    review_revision INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_searches_created ON searches (created_at DESC);
 
@@ -169,6 +170,7 @@ def migrate(conn):
         "review_note": "TEXT NOT NULL DEFAULT ''",
         "reviewed_at": "TEXT",
         "reviewed_by": "INTEGER",
+        "review_revision": "INTEGER NOT NULL DEFAULT 0",
     }
     for name, definition in additions.items():
         if name not in search_columns:

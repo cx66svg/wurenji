@@ -1045,3 +1045,10 @@ body[data-route="workstation"]::after { opacity: 0.18; }
   .btn, .quick-action, .image-card .ic-thumb img, .scene-card img { transition: none !important; }
   .image-card .ic-thumb { animation: none !important; }
 }
+
+/* review revision history */
+.review-history { margin-top: 10px; border-top: 1px solid var(--line-soft); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 120px; overflow: auto; }
+.review-event { display: grid; grid-template-columns: 86px 52px minmax(0,1fr); gap: 6px; font-size: 10.5px; line-height: 1.45; color: var(--muted-2); }
+.review-event span:first-child { font-variant-numeric: tabular-nums; }
+
+.page-narrow { max-width: 980px; }

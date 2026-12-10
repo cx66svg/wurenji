@@ -4,7 +4,7 @@ const APP_NAME = '启元·无人机航拍图搜图平台';
 const ROUTE_LABEL = {
   dashboard: '态势总览', workstation: '影像定位', gallery: '影像资源',
   batch: '批量作业', records: '定位档案', lab: '精度实验室',
-  deliverables: '成果中心', console: '运行控制台',
+  deliverables: '成果中心', console: '运行控制台', account: '账号设置',
 };
 
 const state = {
@@ -128,7 +128,10 @@ async function api(path, options) {
   }
   if (!response.ok) {
     const message = data && data.detail ? data.detail : `请求失败 (${response.status})`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
   return data;
 }
@@ -157,8 +160,9 @@ function showLogin() {
   $('#app-shell').hidden = true;
   $('#login-screen').hidden = false;
   $('#boot').hidden = true;
-  switchAuthMode('login');
-  const input = $('#login-username');
+  const registerMode = location.pathname === '/register';
+  switchAuthMode(registerMode ? 'register' : 'login');
+  const input = registerMode ? $('#register-username') : $('#login-username');
   if (input && !input.value) input.focus();
 }
 function showApp() {
@@ -242,6 +246,7 @@ async function renderRoute(route) {
   if (route === 'lab') return renderLab();
   if (route === 'deliverables') return renderDeliverables();
   if (route === 'console') return renderConsole();
+  if (route === 'account') return renderAccount();
 }
 
 /* ---------------------------------------------------------------- dashboard */
@@ -388,7 +393,7 @@ async function renderWorkstation() {
         <div class="ws-meta">
           <dl class="kv">
             <dt>引擎</dt><dd>稀疏锚点 + 模板匹配</dd>
-            <dt>运行设备</dt><dd>CPU · 单 Worker</dd>
+            <dt>运行设备</dt><dd>GPU/CPU · 单 Worker</dd>
             <dt>定位输出</dt><dd>[x, y, 128, 128]</dd>
             <dt>坐标基准</dt><dd>来源原图像素</dd>
           </dl>
@@ -1298,6 +1303,7 @@ async function openRecordModal(searchId) {
       const boxH = top.image.height;
       return `<div class="bbox" style="left:${(x / boxW) * 100}%;top:${(y / boxH) * 100}%;width:${(w / boxW) * 100}%;height:${(h / boxH) * 100}%"></div>`;
     })() : '';
+    state.reviewRevision = record.review_revision || 0;
     openModal(`定位档案 ${record.id}`, `
       <div style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,0.65fr);gap:14px">
         <div>
@@ -1329,13 +1335,15 @@ async function openRecordModal(searchId) {
               <button class="btn btn-sm" data-review="pending" data-id="${esc(record.id)}">重置待复核</button>
             </div>
             <textarea class="input" id="review-note" placeholder="复核备注（可选）" style="width:100%;height:58px;margin-top:8px;resize:vertical">${esc(record.review_note || '')}</textarea>
-            <div class="small muted" style="margin-top:4px">当前：${reviewTag(record.review_status)} ${record.reviewed_at ? '· ' + fmtTime(record.reviewed_at) : ''}</div>
+            <div class="small muted" style="margin-top:4px">当前：${reviewTag(record.review_status)} ${record.reviewed_at ? '· ' + fmtTime(record.reviewed_at) : ''} · 修订 ${record.review_revision || 0}</div>
+            <div id="review-history" class="review-history"><span class="muted">读取复核历史…</span></div>
           </div>
         </div>
       </div>`);
     $$('#modal-body [data-review]').forEach((button) => {
       button.addEventListener('click', () => saveReview(button.dataset.id, button.dataset.review));
     });
+    loadReviewHistory(record.id);
   } catch (error) {
     toast(error.message, 'error');
   }
@@ -1344,13 +1352,35 @@ async function openRecordModal(searchId) {
 async function saveReview(searchId, status) {
   const note = ($('#review-note') || {}).value || '';
   try {
-    await api(`/api/history/${searchId}/review`, { method: 'POST', body: { status, note } });
+    await api(`/api/history/${searchId}/review`, { method: 'POST', body: {
+      status, note, revision: state.reviewRevision || 0,
+    } });
     toast('复核结论已保存');
     closeModal();
     if (state.route === 'records') loadRecords(1);
     if (state.route === 'dashboard') renderDashboard();
   } catch (error) {
+    if (error.status === 409) {
+      toast('该记录已被他人更新，正在刷新', 'warn');
+      openRecordModal(searchId);
+      return;
+    }
     toast(error.message, 'error');
+  }
+}
+
+async function loadReviewHistory(searchId) {
+  const box = $('#review-history');
+  if (!box) return;
+  try {
+    const data = await api(`/api/history/${searchId}/reviews`);
+    if (!document.body.contains(box)) return;
+    const rows = (data.reviews || []).slice(0, 6);
+    box.innerHTML = rows.length ? rows.map((row) => `
+      <div class="review-event"><span>${fmtTime(row.ts)}</span><span>${esc(row.username || '—')}</span><span>${esc(row.detail || '')}</span></div>`).join('')
+      : '<span class="muted">暂无复核历史</span>';
+  } catch (error) {
+    if (document.body.contains(box)) box.innerHTML = '<span class="muted">复核历史读取失败</span>';
   }
 }
 
@@ -1378,7 +1408,7 @@ async function renderLab() {
           <p><strong>数据：</strong>${esc(data.dataset)}</p>
           <p><strong>图库：</strong>${esc(data.gallery)}</p>
           <p><strong>指标：</strong>${esc(data.protocol)}</p>
-          <p><strong>耗时：</strong>${data.seconds} 秒（本地 CPU）</p>
+          <p><strong>耗时：</strong>${data.seconds} 秒（本地真值重跑）</p>
           <p><strong>完成：</strong>${fmtTime(data.finished_at)}</p>
         </div></div></section>
         <section class="panel"><div class="panel-head"><h2>${icon('alert')}解读边界</h2></div><div class="panel-body"><div class="lab-explain">
@@ -1515,8 +1545,59 @@ async function downloadReport(kind, button) {
 
 /* ---------------------------------------------------------------- console */
 
-async function renderConsole() {
+async function renderAccount() {
   const view = $('#view');
+  const user = state.user || {};
+  view.innerHTML = `
+  <div class="page page-narrow">
+    <div class="section-title">
+      <div><h1>账号设置</h1><p>账号信息、登录状态与口令修改；所有写操作需要 CSRF 校验。</p></div>
+    </div>
+    <div class="console-grid">
+      <section class="panel">
+        <div class="panel-head"><h2>${icon('user')}当前账号</h2></div>
+        <div class="panel-body">
+          <dl class="kv">
+            <dt>登录名</dt><dd>${esc(user.username || '—')}</dd>
+            <dt>显示名</dt><dd>${esc(user.display_name || '—')}</dd>
+            <dt>角色</dt><dd>${user.role === 'admin' ? '管理员' : '操作员'}</dd>
+            <dt>访问模式</dt><dd>${state.publicMode ? '公网演示' : '本地工作站'}</dd>
+          </dl>
+          ${user.role === 'admin' && !state.publicMode ? '<div style="margin-top:14px"><button class="btn" data-route="console">进入运行控制台</button></div>' : ''}
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>${icon('shield')}修改口令</h2></div>
+        <div class="panel-body">
+          <form id="account-password-form" style="display:flex;flex-direction:column;gap:10px">
+            <label class="field"><span>当前口令</span><input type="password" id="account-old-password" autocomplete="current-password" required></label>
+            <label class="field"><span>新口令（至少 10 位）</span><input type="password" id="account-new-password" autocomplete="new-password" minlength="10" required></label>
+            <button class="btn btn-primary" type="submit" style="align-self:flex-start">更新口令</button>
+          </form>
+          <p id="account-password-status" class="form-error" role="alert"></p>
+        </div>
+      </section>
+    </div>
+  </div>`;
+  $('#account-password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const status = $('#account-password-status');
+    status.textContent = '';
+    try {
+      await api('/api/auth/change-password', { method: 'POST', body: {
+        old_password: $('#account-old-password').value,
+        new_password: $('#account-new-password').value,
+      } });
+      $('#account-old-password').value = '';
+      $('#account-new-password').value = '';
+      toast('口令已更新');
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  });
+}
+
+async function renderConsole() {  const view = $('#view');
   if (state.user.role !== 'admin' || state.publicMode) {
     view.innerHTML = `<div class="page"><div class="empty">${icon('shield')}
       <h3>需要管理员权限</h3><p>运行控制台、账号管理与操作日志仅对本地管理员开放。</p></div></div>`;

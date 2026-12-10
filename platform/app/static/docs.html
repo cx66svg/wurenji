@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接口文档 · 启元无人机航拍图搜图平台 V1.0</title>
+<link rel="icon" href="/static/media/v1/logo-mark-02-128.png">
+<style>
+  :root { --ink:#2b2428; --muted:#746a70; --line:#e7e0da; --porcelain:#f6f4f0; --purple:#765775; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--porcelain); color:var(--ink); font:14px/1.65 "Noto Sans SC","Microsoft YaHei",sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 0; }
+  .brand { display:flex; align-items:center; gap:10px; color:inherit; text-decoration:none; }
+  .brand img { width:34px; height:34px; }
+  .brand strong { display:block; font-size:15px; letter-spacing:.08em; }
+  .brand small { display:block; color:var(--muted); font-size:10.5px; letter-spacing:.12em; }
+  .tag { font-size:11px; color:var(--purple); border:1px solid #d8cbd5; padding:3px 8px; }
+  main { padding:34px 0 60px; }
+  h1 { font-size:28px; letter-spacing:.06em; margin:0 0 8px; }
+  .lede { color:var(--muted); margin:0 0 24px; }
+  .notice { background:#fff; border:1px solid var(--line); border-left:3px solid var(--purple); padding:12px 16px; margin:0 0 24px; color:var(--muted); font-size:12px; }
+  .group { background:#fff; border:1px solid var(--line); margin:0 0 16px; }
+  .group h2 { font-size:14px; margin:0; padding:13px 16px; border-bottom:1px solid var(--line); letter-spacing:.06em; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; vertical-align:top; padding:9px 16px; border-bottom:1px solid #f0ebe6; font-size:12px; }
+  th { color:var(--muted); font-weight:500; background:#fbf9f6; }
+  tr:last-child td { border-bottom:0; }
+  code { font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:#5d4359; }
+  .method { display:inline-block; min-width:48px; font-size:10px; letter-spacing:.05em; color:var(--purple); }
+  footer { color:var(--muted); font-size:11px; padding:22px 0; border-top:1px solid var(--line); }
+  a { color:var(--purple); }
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <a class="brand" href="/"><img src="/static/media/v1/logo-mark-02-128.png" alt="">
+    <span><strong>启元</strong><small>无人机航拍图搜图平台 V1.0</small></span></a>
+  <div><span class="tag">接口文档 V1.0</span></div>
+</div></header>
+<main class="wrap">
+  <h1>接口文档</h1>
+  <p class="lede">公开只读接口与受控工作站接口。受控接口需要登录 Cookie 与 CSRF 双提交；公网仅开放公开演示图库。</p>
+  <div class="notice">本页仅说明平台接口，不展示密钥、口令、私有影像路径或内部评测真值。机器可读定义见 <a href="/openapi.json">/openapi.json</a>。</div>
+
+  <section class="group"><h2>页面与健康</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/</code></td><td>公开门户</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/app</code></td><td>受控工作站（登录/注册）</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/healthz</code></td><td>免登录健康检查；正常 200，数据库异常 503</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/docs</code></td><td>本接口文档页</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/openapi.json</code></td><td>机器可读接口定义</td></tr>
+  </table></section>
+
+  <section class="group"><h2>账号与会话</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/auth/register</code></td><td>自助注册；默认操作员；注册即登录</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/auth/login</code></td><td>登录；设置 HttpOnly 会话与 CSRF Cookie</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/auth/me</code></td><td>当前账号、CSRF、公网模式</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/auth/logout</code></td><td>退出并删除 Cookie</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/auth/change-password</code></td><td>修改本人口令；需 CSRF</td></tr>
+  </table></section>
+
+  <section class="group"><h2>图库与影像</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/gallery/versions</code></td><td>可用图库版本（公网仅 public）</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/gallery</code></td><td>分页影像与缩略图</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/thumbs/{gallery}/{image_id}</code></td><td>缩略图（需登录；公有图库另有可缓存路径）</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/images/{gallery}/{image_id}</code></td><td>原图（需登录；公网私有图库 403）</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/gallery/import</code></td><td>管理员 ZIP 导入图库；公网禁用</td></tr>
+  </table></section>
+
+  <section class="group"><h2>检索与任务</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/search</code></td><td>单图检索；上传 128×128 图块；需 CSRF</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/jobs/batch</code></td><td>批量检索；ZIP 上传；需 CSRF</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/jobs/{job_id}</code></td><td>任务详情与逐条结果</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/jobs</code></td><td>任务列表</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/search/{search_id}/query</code></td><td>查询图块</td></tr>
+  </table></section>
+
+  <section class="group"><h2>档案、复核与导出</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/history</code></td><td>定位档案分页；支持状态/关键字</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/history/{search_id}</code></td><td>单条档案与 Top-5 候选</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/history/{search_id}/review</code></td><td>复核结论、备注、修订号冲突 409</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/history/{search_id}/reviews</code></td><td>复核历史</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/reports/searches.csv</code></td><td>检索台账 CSV（UTF-8 BOM、防注入）</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/reports/searches.json</code></td><td>检索台账 JSON</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/reports/searches.pdf</code></td><td>检索台账 PDF</td></tr>
+  </table></section>
+
+  <section class="group"><h2>统计、评测与运维</h2><table>
+    <tr><th>方法</th><th>路径</th><th>说明</th></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/dashboard</code></td><td>总览统计、图库、最近档案、Worker 状态</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/stats</code></td><td>成果中心统计</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/accuracy</code></td><td>精度实验室最近一次真实评测报告</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/accuracy/run</code></td><td>管理员发起 val 评测；公网 403</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/system</code></td><td>运行控制台系统信息；公网 403</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/logs</code></td><td>操作日志；管理员；公网 403</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/users</code></td><td>账号列表；管理员；公网 403</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/users</code></td><td>创建账号；管理员；公网 403</td></tr>
+    <tr><td><span class="method">PUT</span></td><td><code>/api/users/{id}/toggle</code></td><td>启用/停用账号；不能停用自己</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/users/{id}/reset-password</code></td><td>管理员重置口令</td></tr>
+  </table></section>
+
+  <div class="notice">受控接口的写操作均需请求头 <code>X-CSRF-Token</code> 与 <code>qy_csrf</code> Cookie 双提交；登录/注册接口除外。错误码：401 未登录，403 权限/CSRF/公网限制，404 不存在，409 冲突，413 超限，422 参数非法，429 限流，501 导出环境不可用。</div>
+  <footer>启元 · 无人机航拍图搜图平台 V1.0 · 接口版本 1.0</footer>
+</main>
+</body>
+</html>
