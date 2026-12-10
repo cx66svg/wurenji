@@ -1470,7 +1470,6 @@ async function renderLab() {
   view.innerHTML = loading('读取精度评测');
   const data = await api('/api/accuracy');
   if (state.route !== 'lab') return;
-  const canRun = state.user.role === 'admin';
   let body = '';
   if (data.status === 'completed') {
     const metrics = data.metrics || {};
@@ -1503,40 +1502,13 @@ async function renderLab() {
   <div class="page">
     <div class="section-title">
       <div><h1>精度实验室</h1><p>只在有合法真值、符合任务协议时计算指标；无真值不展示准确率。</p></div>
-      <div class="actions">${canRun ? `<button class="btn btn-primary" id="run-eval">${icon('gauge')}运行 val 评测</button>` : '<span class="tag">需管理员</span>'}</div>
+      <div class="actions"><span class="tag tag-accent">R10 实测报告</span></div>
     </div>
+    <div class="page-note" style="margin-bottom:12px">${icon('alert')}当前展示 R10 实测报告（r10-both / CUDA）；重新评测请用命令行，页面不再提交重跑任务。</div>
     <div id="lab-status">${data.status === 'completed' ? '' : `<div class="page-note">${icon('alert')}当前无评测记录；单图检索的分数不是准确率。</div>`}</div>
     ${body}
   </div>`;
-  const runButton = $('#run-eval');
-  if (runButton) {
-    runButton.addEventListener('click', async () => {
-      runButton.disabled = true;
-      runButton.innerHTML = '<span class="spinner"></span>提交评测';
-      try {
-        const job = await api('/api/accuracy/run', { method: 'POST', body: {} });
-        toast('评测任务已提交');
-        state.labTimer = setInterval(async () => {
-          const status = await api(`/api/jobs/${job.job_id}`);
-          const box = $('#lab-status');
-          if (box) box.innerHTML = `<div class="ws-status"><div class="status-line"><span class="spinner"></span><strong>${status.status === 'queued' ? '排队中' : '评测执行中'}</strong></div><div class="status-sub">任务 ${esc(status.id)} · val 77 / 296</div></div>`;
-          if (status.status === 'succeeded') {
-            clearInterval(state.labTimer); state.labTimer = null;
-            renderLab();
-          } else if (status.status === 'failed' || status.status === 'interrupted') {
-            clearInterval(state.labTimer); state.labTimer = null;
-            toast(status.error || '评测失败', 'error');
-            runButton.disabled = false;
-            runButton.innerHTML = `${icon('gauge')}运行 val 评测`;
-          }
-        }, 1500);
-      } catch (error) {
-        toast(error.message, 'error');
-        runButton.disabled = false;
-        runButton.innerHTML = `${icon('gauge')}运行 val 评测`;
-      }
-    });
-  }
+  // 精度实验室只读展示 R10 实测报告；重跑入口保留在命令行，避免覆盖报告。
 }
 
 /* ---------------------------------------------------------------- deliverables */

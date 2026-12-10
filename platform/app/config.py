@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 APP_NAME = "启元·无人机航拍图搜图平台"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0"
 APP_SHORT = "启元"
 
 BASE_DIR = Path(__file__).resolve().parents[1]      # platform/
