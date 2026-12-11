@@ -97,3 +97,27 @@ R10 提交说明中的"本机首位命中 83.6%"是在 **800×800 合成数据**
 - 构建需给 pip 配清华源，否则 pypi.org 极慢（实测 40 分钟装不完 2 个包）
 - torch cu126 源（download.pytorch.org）速度正常，约 4MB/s
 - 镜像构建缓存可复用：只改 `TILE_FEATURES` 时 15 秒即可完成（仅 COPY 层变化）
+
+## 十一、模型仓库（GitHub Release）
+
+**当前唯一有效提交镜像 = `exp17-tf900-orig`**（平台 0.5013）
+
+- 仓库：`cx66svg/wurenji`，分支 `codex/r10-gpu-retrieval`
+- Release：`exp17-tf900-orig` → <https://github.com/cx66svg/wurenji/releases/tag/exp17-tf900-orig>
+- 资产（超 2GiB 限制，拆两片）：
+
+| 资产 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `qiyuan-tf900.tar.gz.part0` | 1800 MB | `e26c5a13b9e4b888c7e017c0d107aee7f15788e835d80e258704ae153326b7f0` |
+| `qiyuan-tf900.tar.gz.part1` | 1100 MB | `63ef571f45e6e9550ea2ae7d9dd0cf7f66f65d1ba2d923e93b25d5a4e795fa7a` |
+| `SHA256SUMS` | — | 分片 + 整包校验 |
+
+还原：
+
+```bash
+cat qiyuan-tf900.tar.gz.part0 qiyuan-tf900.tar.gz.part1 > qiyuan-tf900.tar.gz
+shasum -a 256 qiyuan-tf900.tar.gz   # 4de99a71563399f68383ff1921acef3b2117855e8703f83e9619223afa0c5046
+docker load -i qiyuan-tf900.tar.gz
+```
+
+**已废弃**：`exp17-tf900-inl4`（内点门槛降到 4 的试验版，平台仅 0.28），已从仓库删除。
