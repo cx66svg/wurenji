@@ -1246,8 +1246,8 @@ def dashboard(request: Request, user=Depends(security.current_user)):
 
 def engine_public_info():
     return {
-        "name": "航拍图块检索与定位引擎（本地 GPU/CPU）",
-        "pipeline": "稀疏像素锚点 → 缩略图模板匹配 → 原图精匹配",
+        "name": "航拍图块检索与定位引擎（exp17 / RootSIFT）",
+        "pipeline": "RootSIFT 切块检索 → 候选验证 → 仿射定位",
         "params": config.ENGINE_PARAMS,
         "index_mode": "无持久化向量索引；每次任务按图库版本全库扫描，"
                       "任务完成后记录真实耗时",

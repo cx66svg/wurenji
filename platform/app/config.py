@@ -53,9 +53,9 @@ ENGINE_PARAMS = {
     "full_match_fallback": 0,
     "fast_top5": 1,
     "wide_search": 1,
-    "budget_seconds": 600,
+    "budget_seconds": 3300,
 }
-ENGINE_TIMEOUT_SECONDS = int(os.environ.get("QIYUAN_ENGINE_TIMEOUT", "900"))
+ENGINE_TIMEOUT_SECONDS = int(os.environ.get("QIYUAN_ENGINE_TIMEOUT", "3600"))
 ENGINE_RUN_PY = Path(os.environ.get(
     "QIYUAN_ENGINE_RUN_PY", str(REPO_ROOT / "run.py"))).resolve()
 # A gallery version is only usable when its manifest says ready.

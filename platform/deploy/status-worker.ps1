@@ -21,7 +21,7 @@ if ($Status) {
     Write-Host "Detail    : $($Status.detail)"
     Write-Host "Updated   : $($Status.updated_at)"
 }
-Write-Host "Engine    : r10-both / cuda (process environment; not a system service)"
+Write-Host "Engine    : exp17-tf900-sparse / cuda (process environment; not a system service)"
 Write-Host "Health    : http://127.0.0.1:8200/healthz"
 if (-not $alive) { exit 1 }
 

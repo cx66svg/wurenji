@@ -56,11 +56,13 @@ qiyuan-uav/
 
 ## 3. 环境
 
-当前实际运行环境（2026-12-07）：
+当前实际运行环境（2026-12-11，exp17-tf900）：
 
 - Python 3.12.15：`D:\qiyuan-uav-python\Scripts\python.exe`（到现有 Python 环境的 ASCII 路径联接，规避 PowerShell 对中文路径的解析问题）
 - FastAPI 0.162.2 / Starlette 1.10 / Uvicorn 0.54 / PyJWT / python-multipart
 - NumPy 2.5.4 / OpenCV 5.0 / Pillow / reportlab 5.1.3 / psutil
+- 模型入口：`D:\AI_Management\work\qiyuan-uav-exp17\run.py`（`codex/r10-gpu-retrieval@05ba186`）
+- 推理配置：`r10-base` + RootSIFT 切块（`TILE_FEATURES=900`、sparse 3、affine refine、rescue 0.8、CUDA）
 - SQLite（WAL）；端口 8200；本地 GPU/CPU 推理
 
 > **待办**：依赖下载受阻期间复用了本机已有 Python 环境。冻结前应使用 `platform/requirements.txt` 建立平台独立 venv，并重跑本文档中的测试。此项已列入《已知限制与下一步》。

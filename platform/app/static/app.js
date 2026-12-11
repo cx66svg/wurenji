@@ -302,7 +302,7 @@ async function renderDashboard() {
     </div>
     <div class="engine-strip">
       <div class="es-item"><span>引擎</span><strong>${esc(engine.name)}</strong></div>
-      <div class="es-item"><span>流程</span><strong>锚点 → 模板 → 精匹配</strong></div>
+      <div class="es-item"><span>流程</span><strong>RootSIFT 切块 → 仿射定位</strong></div>
       <div class="es-item"><span>索引</span><strong>按图库版本全库扫描</strong></div>
       <div class="es-item"><span>分数口径</span><strong>Top-1 相似度 · 非概率</strong></div>
       <div class="es-item"><span>Worker</span><strong>${esc((data.worker && data.worker.state) || 'unknown')}${data.worker && data.worker.age_seconds != null ? ` · ${data.worker.age_seconds}s` : ''}</strong></div>
@@ -393,7 +393,7 @@ async function renderWorkstation() {
         </div>
         <div class="ws-meta">
           <dl class="kv">
-            <dt>引擎</dt><dd>稀疏锚点 + 模板匹配</dd>
+            <dt>引擎</dt><dd>RootSIFT 切块 + 仿射定位</dd>
             <dt>运行设备</dt><dd>GPU/CPU · 单 Worker</dd>
             <dt>定位输出</dt><dd>[x, y, 128, 128]</dd>
             <dt>坐标基准</dt><dd>来源原图像素</dd>
@@ -1502,13 +1502,13 @@ async function renderLab() {
   <div class="page">
     <div class="section-title">
       <div><h1>精度实验室</h1><p>只在有合法真值、符合任务协议时计算指标；无真值不展示准确率。</p></div>
-      <div class="actions"><span class="tag tag-accent">R10 实测报告</span></div>
+      <div class="actions"><span class="tag tag-accent">exp17 实测报告</span></div>
     </div>
-    <div class="page-note" style="margin-bottom:12px">${icon('alert')}当前展示 R10 实测报告（r10-both / CUDA）；重新评测请用命令行，页面不再提交重跑任务。</div>
+    <div class="page-note" style="margin-bottom:12px">${icon('alert')}当前展示 exp17 实测报告（exp17-tf900 / RootSIFT / CUDA）；重新评测请用命令行，页面不再提交重跑任务。</div>
     <div id="lab-status">${data.status === 'completed' ? '' : `<div class="page-note">${icon('alert')}当前无评测记录；单图检索的分数不是准确率。</div>`}</div>
     ${body}
   </div>`;
-  // 精度实验室只读展示 R10 实测报告；重跑入口保留在命令行，避免覆盖报告。
+  // 精度实验室只读展示 exp17 实测报告；重跑入口保留在命令行，避免覆盖报告。
 }
 
 /* ---------------------------------------------------------------- deliverables */
