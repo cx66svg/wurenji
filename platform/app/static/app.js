@@ -1952,7 +1952,7 @@ function bindGlobal() {
     if (button) location.hash = `#/${button.dataset.route}`;
   });
   document.addEventListener('click', (event) => {
-    const routeButton = event.target.closest('[data-route]');
+    const routeButton = event.target.closest('button[data-route], a[data-route]');
     if (routeButton && !event.target.closest('#mainnav')) {
       location.hash = `#/${routeButton.dataset.route}`;
       return;
