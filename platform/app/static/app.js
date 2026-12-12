@@ -1490,7 +1490,7 @@ async function renderLab() {
           <p><strong>完成：</strong>${fmtTime(data.finished_at)}</p>
         </div></div></section>
         <section class="panel"><div class="panel-head"><h2>${icon('alert')}解读边界</h2></div><div class="panel-body"><div class="lab-explain">
-          <p>该结果只代表官方 val 77 图库 / 296 查询子集，不与全量比赛成绩或其他图库直接比较。</p>
+          <p>该结果只代表验证子集 77 图库 / 296 查询，不与全量比赛成绩或其他图库直接比较。</p>
           <p>定位成功的判定同时要求来源图号正确；错误来源图不凭坐标重叠算定位成功。</p>
           <p>原始评测输出保存在私有报告目录，不通过公网接口暴露。</p>
         </div></div></section>

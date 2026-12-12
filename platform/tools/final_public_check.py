@@ -1,3 +1,4 @@
+import os
 """Public post-deploy checks: exports, admin endpoints, and public-mode blocks."""
 
 import re
@@ -5,7 +6,7 @@ from pathlib import Path
 
 import requests
 
-BASE = "https://uav.426tree.top"
+BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8200")
 DATA = Path(r"D:\AI_Management\data\qiyuan-uav")
 
 

@@ -310,7 +310,7 @@ def process_evaluation(job):
     metrics = json.loads(output.read_text(encoding="utf-8"))
     payload = {
         "status": "completed",
-        "dataset": "官方训练包 val：77 图库 / 296 查询",
+        "dataset": "训练集验证子集：77 图库 / 296 查询",
         "gallery": "val 77（与平台演示图库 gv-001 相同来源）",
         "archive": archive.name,
         "seconds": round(elapsed, 2),

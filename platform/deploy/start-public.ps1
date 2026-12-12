@@ -46,5 +46,5 @@ if (-not $connected) {
     Write-Host "Tunnel did not report a registered connection. Check $tunnelErr"
     exit 1
 }
-Write-Host "Public URL: https://uav.426tree.top"
+Write-Host "Public URL: 见隧道配置文件"
 Write-Host "Tunnel log: $tunnelLog"

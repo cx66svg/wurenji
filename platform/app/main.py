@@ -1175,7 +1175,7 @@ def accuracy(request: Request, user=Depends(security.current_user)):
     path = config.REPORT_DIR / "accuracy_latest.json"
     if not path.is_file():
         return {"status": "not_run",
-                "protocol": "validate.py：官方训练包 val 77 图库 / 296 查询；"
+                "protocol": "validate.py：训练集验证子集 77 图库 / 296 查询；"
                             "R@1、R@5、定位 Acc 按两框中心不变、边长放大 3 倍计算 IoU",
                 "note": "尚无本地评测记录；不展示任何未经复算的准确率"}
     return json.loads(path.read_text(encoding="utf-8"))
@@ -1252,7 +1252,7 @@ def engine_public_info():
         "index_mode": "无持久化向量索引；每次任务按图库版本全库扫描，"
                       "任务完成后记录真实耗时",
         "score_note": "仅 Top-1 定位给出引擎分数（0–1 相似度，非概率）；"
-                      "官方协议不提供第 2–5 名排序分，界面不补造",
+                      "评测口径不提供第 2–5 名排序分，界面不补造",
         "accuracy_note": "无合法真值的检索集不展示准确率；"
                          "精度实验室单独标注评测口径",
     }
@@ -1313,7 +1313,7 @@ def stats(request: Request, user=Depends(security.current_user)):
         "galleries": [dict(row) for row in gallery],
         "accuracy": None,
         "accuracy_note": "无合法真值的检索集不计算 R@1/R@5；"
-                         "官方 val 评测结果见精度实验室",
+                         "评测结果见精度实验室",
         "engine": engine_public_info(),
         "worker": worker_status(),
     }

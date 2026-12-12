@@ -1,3 +1,4 @@
+import os
 """Public deployment checks: auth, isolation of private gallery, real public search."""
 
 import json
@@ -8,7 +9,7 @@ from pathlib import Path
 
 import requests
 
-BASE = "https://uav.426tree.top"
+BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8200")
 DATA = Path(r"D:\AI_Management\data\qiyuan-uav")
 
 

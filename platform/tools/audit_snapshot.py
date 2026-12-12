@@ -1,3 +1,4 @@
+import os
 """Read-only audit snapshot for the 启元 platform.
 
 Prints current database counts, data directory sizes, screenshots, backups and
@@ -57,7 +58,7 @@ def main():
         "backups": [{"name": item.name, "bytes": item.stat().st_size}
                     for item in sorted((DATA / "backups").glob("*.zip"))],
         "health_local": health("http://127.0.0.1:8200/api/health"),
-        "health_public": health("https://uav.426tree.top/api/health"),
+        "health_public": health(os.environ.get("BASE_URL","http://127.0.0.1:8200")+"/api/health"),
         "git": subprocess.run(["git", "log", "--oneline", "-3"], cwd=REPO,
                               capture_output=True, text=True, encoding="utf-8",
                               errors="replace").stdout.strip().splitlines(),
