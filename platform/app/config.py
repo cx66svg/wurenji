@@ -1,4 +1,4 @@
-"""Configuration for 岫序·无人机航拍图搜图平台 V1.0.
+"""Configuration for 图溯无人机航拍影像检索与区域定位平台 V1.0.
 
 Everything mutable lives under QIYUAN_DATA_ROOT, outside the repository.
 No secret is ever logged or returned by the API.
@@ -8,9 +8,9 @@ import os
 import secrets
 from pathlib import Path
 
-APP_NAME = "岫序·无人机航拍图搜图平台"
+APP_NAME = "图溯无人机航拍影像检索与区域定位平台"
 APP_VERSION = "1.0"
-APP_SHORT = "岫序"
+APP_SHORT = "图溯"
 
 BASE_DIR = Path(__file__).resolve().parents[1]      # platform/
 REPO_ROOT = BASE_DIR.parent                          # qiyuan-uav/

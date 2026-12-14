@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_NAME = '岫序·无人机航拍图搜图平台';
+const APP_NAME = '图溯无人机航拍影像检索与区域定位平台';
 const ROUTE_LABEL = {
   dashboard: '态势总览', workstation: '影像定位', gallery: '影像资源',
   batch: '批量作业', records: '定位档案', lab: '精度实验室',

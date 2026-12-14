@@ -1,4 +1,4 @@
-"""Prepare the legal demo gallery/query set for the 启元 platform.
+"""Prepare the legal demo gallery/query set for the 图溯 platform.
 
 Source archive: official training package (train + val). Only the val split is
 used here. The hidden evaluation set (1048 gallery / 836 queries) is NOT

@@ -1,4 +1,4 @@
-"""FastAPI application for 岫序·无人机航拍图搜图平台 V1.0."""
+"""FastAPI application for 图溯无人机航拍影像检索与区域定位平台 V1.0."""
 
 import csv
 import hashlib

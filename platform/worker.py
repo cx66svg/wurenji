@@ -1,4 +1,4 @@
-"""Independent inference worker for 启元·无人机航拍图搜图平台 V1.0.
+"""Independent inference worker for 图溯无人机航拍影像检索与区域定位平台 V1.0.
 
 Polls the SQLite job queue, builds an isolated input directory, invokes the
 untouched run.py through a fixed command template, parses pred.json and writes

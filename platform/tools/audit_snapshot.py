@@ -1,5 +1,5 @@
 import os
-"""Read-only audit snapshot for the 启元 platform.
+"""Read-only audit snapshot for the 图溯 platform.
 
 Prints current database counts, data directory sizes, screenshots, backups and
 service health. Changes nothing; safe to run while the platform is serving.

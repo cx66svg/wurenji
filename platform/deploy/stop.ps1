@@ -1,4 +1,4 @@
-# Stop 岫序 platform. Only stops recorded processes and their descendants.
+# Stop 图溯 platform. Only stops recorded processes and their descendants.
 $ErrorActionPreference = 'Stop'
 $PlatformDir = Split-Path -Parent $PSScriptRoot
 $DataRoot = if ($env:QIYUAN_DATA_ROOT) { $env:QIYUAN_DATA_ROOT } else { 'D:\AI_Management\data\qiyuan-uav' }

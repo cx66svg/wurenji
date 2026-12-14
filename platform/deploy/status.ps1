@@ -1,4 +1,4 @@
-# Show 岫序 platform status.
+# Show 图溯 platform status.
 $PlatformDir = Split-Path -Parent $PSScriptRoot
 $DataRoot = if ($env:QIYUAN_DATA_ROOT) { $env:QIYUAN_DATA_ROOT } else { 'D:\AI_Management\data\qiyuan-uav' }
 $RunDir = Join-Path $DataRoot 'run'

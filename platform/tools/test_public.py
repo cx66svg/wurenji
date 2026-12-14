@@ -27,7 +27,7 @@ def main():
 
     portal = requests.get(f"{BASE}/", timeout=30)
     print("portal:", portal.status_code, len(portal.text))
-    if "启元" not in portal.text:
+    if "图溯" not in portal.text:
         print("FAIL: portal brand missing")
         ok = False
 

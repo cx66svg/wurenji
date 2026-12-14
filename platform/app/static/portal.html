@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>岫序·无人机航拍图搜图平台 V1.0</title>
+<title>图溯无人机航拍影像检索与区域定位平台 V1.0</title>
 <link rel="icon" href="/static/media/v1/logo-mark-02-128.png">
 <link rel="preload" as="image" href="/static/media/v1/hero-main-01.webp?v=2" type="image/webp">
 <link rel="stylesheet" href="/static/style.css?v=2">
@@ -16,7 +16,7 @@
     <span class="brand-mark">
       <img class="brand-logo" src="/static/media/v1/logo-mark-02-128.png" alt="">
     </span>
-    <span class="brand-text"><strong>岫序</strong><small>无人机航拍图搜图平台</small></span>
+    <span class="brand-text"><strong>图溯</strong><small>无人机航拍影像检索与区域定位平台</small></span>
   </a>
   <nav class="portal-nav" aria-label="门户导航">
     <a href="#capability">能力</a>
@@ -25,7 +25,7 @@
     <a href="#boundary">数据说明</a>
   </nav>
   <div class="portal-actions">
-    <span class="portal-version">V1.0 · 公网</span>
+    <span class="portal-version">V1.0</span>
     <a class="btn btn-primary" href="/app">进入工作台</a>
   </div>
 </header>
@@ -35,8 +35,8 @@
   <div class="hero-scrim"></div>
   <div class="hero-grid"></div>
   <div class="hero-content">
-    <h1>让每一块影像，<br>找到它的空间归属。</h1>
-    <p class="lede">上传局部航拍图块，检索来源大图，返回 Top-5 候选、像素级定位框与可复核证据。面向航拍影像归档、证据追溯与作业复核。</p>
+    <h1>无人机航拍影像检索<br>与区域定位</h1>
+    <p class="lede">上传图块，检索来源大图，返回 Top-5 候选和原始像素定位框。</p>
     <div class="hero-actions">
       <a class="btn btn-primary btn-lg" href="/app">进入影像定位工作站</a>
       <a class="btn btn-ghost btn-lg" href="#workflow">查看工作流</a>
@@ -53,8 +53,8 @@
 
 <section id="capability" class="section section-capability">
   <header class="section-head">
-    <h2>不是身份检索，而是空间定位</h2>
-    <p>岫序回答的是 Where：这块局部影像来自哪张大图、落在哪个像素位置。系统不判断人物身份，不做跨镜头追踪。</p>
+    <h2>空间定位</h2>
+    <p>系统只判断影像来自哪张大图、落在哪个像素位置，不判断人物身份，不做跨镜头追踪。</p>
   </header>
   <div class="cap-grid">
     <article class="cap-card">
@@ -98,14 +98,14 @@
 
 <section id="scenes" class="section section-scenes">
   <header class="section-head">
-    <h2>同一块图块，回到不同的地表</h2>
+    <h2>应用场景</h2>
     <p>航拍影像进入档案后，检索与定位会落到具体地块、道路、岸线与街区。场景图仅作视觉示意，正式查询以图库真实影像为准。</p>
   </header>
   <div class="scene-grid">
     <figure class="scene-card">
       <img src="/static/media/v1/scene-urban-01.webp?v=2" alt="城市航拍示意影像" loading="lazy">
       <figcaption>
-        <span class="scene-no">01 / URBAN</span>
+        <span class="scene-no">01</span>
         <h3>城市更新</h3>
         <p>街区、河道与道路变化的影像复核。</p>
       </figcaption>
@@ -113,7 +113,7 @@
     <figure class="scene-card">
       <img src="/static/media/v1/scene-forest-01.webp?v=2" alt="林地航拍示意影像" loading="lazy">
       <figcaption>
-        <span class="scene-no">02 / FOREST</span>
+        <span class="scene-no">02</span>
         <h3>林地巡护</h3>
         <p>山脊、林道与地表痕迹的来源追溯。</p>
       </figcaption>
@@ -121,7 +121,7 @@
     <figure class="scene-card">
       <img src="/static/media/v1/scene-coast-01.webp?v=2" alt="海岸航拍示意影像" loading="lazy">
       <figcaption>
-        <span class="scene-no">03 / COAST</span>
+        <span class="scene-no">03</span>
         <h3>海岸核查</h3>
         <p>岸线、码头与浅滩的定位比对。</p>
       </figcaption>
@@ -129,7 +129,7 @@
     <figure class="scene-card">
       <img src="/static/media/v1/scene-farmland-01.webp?v=2" alt="农田航拍示意影像" loading="lazy">
       <figcaption>
-        <span class="scene-no">04 / FARMLAND</span>
+        <span class="scene-no">04</span>
         <h3>农田整治</h3>
         <p>梯田、地块与村道的空间归属。</p>
       </figcaption>
@@ -149,11 +149,11 @@
     </div>
   </div>
   <div class="workflow-copy">
-    <h2>从一块图块，到一条可复核的定位证据</h2>
+    <h2>工作流程</h2>
     <ol class="steps">
       <li>
         <span class="step-no">01</span>
-        <div><h3>图块输入</h3><p>上传局部航拍图块或使用演示查询，选择已就绪的图库版本。</p></div>
+        <div><h3>图块输入</h3><p>上传局部航拍图块，或选择演示查询。</p></div>
       </li>
       <li>
         <span class="step-no">02</span>
@@ -169,7 +169,7 @@
 
 <section id="boundary" class="section section-boundary">
   <div class="boundary-head">
-    <h2>真实结果，明确边界</h2>
+    <h2>数据说明</h2>
   </div>
   <div class="boundary-grid">
     <article>
@@ -195,23 +195,23 @@
   <img class="portal-cta-bg" src="/static/media/v1/bg-portal-cta.webp?v=2" alt="黄昏河谷示意影像">
   <div class="portal-cta-scrim"></div>
   <div class="portal-cta-inner">
-    <h2 id="cta-title">把下一块图块，<br>放回它的位置。</h2>
-    <p>从一张局部图块开始，检索来源、核对像素框、保存复核结论。</p>
+    <h2 id="cta-title">开始使用</h2>
+    <p>上传图块，检索来源，保存复核结论。</p>
     <div class="portal-cta-actions">
       <a class="btn btn-primary btn-lg" href="/app">进入影像定位工作站</a>
       <a class="btn btn-ghost btn-lg" href="#capability">查看能力边界</a>
     </div>
-    <span class="portal-cta-meta">V1.0 · 本地 GPU/CPU 推理</span>
+    <span class="portal-cta-meta">V1.0</span>
   </div>
 </section>
 
 <footer class="portal-foot">
   <div class="brand">
     <span class="brand-mark"><img class="brand-logo" src="/static/media/v1/logo-mark-02-128.png" alt=""></span>
-    <span class="brand-text"><strong>岫序</strong><small>无人机航拍图搜图平台 V1.0</small></span>
+    <span class="brand-text"><strong>图溯</strong><small>无人机航拍影像检索与区域定位平台 V1.0</small></span>
   </div>
-  <p>航拍影像空间定位工作站 · 像素坐标，非地理坐标 · 装饰示意影像</p>
-  <p class="foot-meta"><a href="/docs">接口文档</a> · <a href="/healthz">健康检查</a> · V1.0 · 无人机航拍图搜图平台</p>
+  <p>装饰示意影像 · 非真实航拍数据</p>
+  <p class="foot-meta"><a href="/docs">接口文档</a> · <a href="/healthz">健康检查</a> · V1.0 · 无人机航拍影像检索与区域定位平台</p>
 </footer>
 </body>
 </html>
