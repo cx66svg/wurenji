@@ -123,7 +123,8 @@ async function api(path, options) {
   let data = null;
   if (type.includes('application/json')) data = await response.json();
   else data = await response.text();
-  if (response.status === 401) {
+  const authEntry = path === '/api/auth/login' || path === '/api/auth/register';
+  if (response.status === 401 && !authEntry) {
     showLogin();
     throw new Error('会话已过期');
   }
