@@ -1,6 +1,6 @@
 'use strict';
 
-const APP_NAME = '启元·无人机航拍图搜图平台';
+const APP_NAME = '岫序·无人机航拍图搜图平台';
 const ROUTE_LABEL = {
   dashboard: '态势总览', workstation: '影像定位', gallery: '影像资源',
   batch: '批量作业', records: '定位档案', lab: '精度实验室',
@@ -288,7 +288,6 @@ async function renderDashboard() {
     <div class="section-title">
       <div>
         <h1>态势总览</h1>
-        <p>影像资源、检索任务与引擎状态；数字全部取自当前数据库。</p>
       </div>
       <div class="actions">
         <button class="btn btn-primary" data-route="workstation">${icon('target')}进入定位工作站</button>
@@ -298,7 +297,7 @@ async function renderDashboard() {
       <div class="stat-card"><div class="stat-label">图库影像</div><div class="stat-value">${counterMarkup(counts.images)}<small>张</small></div><div class="stat-foot">${galleries.length} 个图库版本</div></div>
       <div class="stat-card"><div class="stat-label">今日检索</div><div class="stat-value">${counterMarkup(counts.searches_today)}<small>次</small></div><div class="stat-foot">累计 ${counts.searches_total} 次</div></div>
       <div class="stat-card"><div class="stat-label">执行中任务</div><div class="stat-value">${counterMarkup(counts.pending_jobs)}<small>个</small></div><div class="stat-foot">成功 ${counts.succeeded} · 失败 ${counts.failed}</div></div>
-      <div class="stat-card"><div class="stat-label">平均耗时</div><div class="stat-value">${counts.avg_elapsed_ms == null ? '—' : counterMarkup(counts.avg_elapsed_ms / 1000, 2)}<small>s</small></div><div class="stat-foot">成功单图检索，含引擎全库扫描</div></div>
+      <div class="stat-card"><div class="stat-label">平均耗时</div><div class="stat-value">${counts.avg_elapsed_ms == null ? '—' : counterMarkup(counts.avg_elapsed_ms / 1000, 2)}<small>s</small></div><div class="stat-foot">成功单图检索</div></div>
     </div>
     <div class="engine-strip">
       <div class="es-item"><span>引擎</span><strong>${esc(engine.name)}</strong></div>
@@ -372,7 +371,7 @@ async function renderWorkstation() {
         <label class="dropzone" id="dropzone">
           ${icon('upload')}
           <strong>拖入或选择查询图块</strong>
-          <span>JPG / PNG / BMP · 建议 128×128 · 最大 8 MB</span>
+          <span>JPG / PNG / BMP，建议 128×128，最大 8 MB</span>
           <input type="file" id="query-file" accept=".jpg,.jpeg,.png,.bmp">
         </label>
         <div id="query-preview"></div>
@@ -875,7 +874,7 @@ async function renderGallery() {
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>影像资源</h1><p>版本化航拍影像图库；缩略图由导入时生成，检索使用原图。</p></div>
+      <div><h1>影像资源</h1></div>
       <div class="actions">
         ${state.user.role === 'admin' && !state.publicMode
           ? `<button class="btn btn-primary" id="gallery-import">${icon('upload')}导入影像</button>` : ''}
@@ -1051,8 +1050,7 @@ async function openImageModal(galleryId, imageId) {
             <dt>SHA-256</dt><dd>${esc(image.sha256)}…</dd>
             <dt>可见性</dt><dd>${data.gallery.visibility === 'public' ? '公网演示图库' : '本地图库'}</dd>
           </dl>
-          <div class="page-note" style="margin-top:14px">${icon('alert')}影像为图库原始文件；定位框坐标以此原图像素为基准。</div>
-        </div>
+          </div>
       </div>`);
   } catch (error) {
     toast(error.message, 'error');
@@ -1072,7 +1070,7 @@ async function renderBatch() {
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>批量作业</h1><p>ZIP 内每张图块一条任务；独立 Worker 顺序执行，进度取自真实终态条目。</p></div>
+      <div><h1>批量作业</h1></div>
       <div class="actions"><span class="tag">上限 ${state.batchLimit || 200} 条</span></div>
     </div>
     <div class="batch-upload">
@@ -1082,7 +1080,7 @@ async function renderBatch() {
           <label class="batch-drop" id="batch-drop">
             ${icon('stack')}
             <strong id="batch-file-label">拖入或选择 ZIP 压缩包</strong>
-            <span>单张 ≤ 8 MB · 解压总量与条目数受限 · 拒绝路径穿越与符号链接</span>
+            <span>单张 ≤ 8 MB，单次 5–500 张</span>
             <input type="file" id="batch-file" accept=".zip" style="display:none">
           </label>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
@@ -1101,7 +1099,6 @@ async function renderBatch() {
             <dt>进度口径</dt><dd>已终态条目 / 总数</dd>
             <dt>失败处理</dt><dd>保留逐条原因</dd>
           </dl>
-          <div class="page-note" style="margin-top:12px">${icon('alert')}批量任务与单图检索共用同一执行边界；进度不模拟百分比。</div>
         </div>
       </section>
     </div>
@@ -1222,7 +1219,7 @@ async function renderRecords(page) {
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>定位档案</h1><p>每次检索的原始结果、复核结论与任务信息；复核不覆盖算法输出。</p></div>
+      <div><h1>定位档案</h1></div>
       <div class="actions"><button class="btn" id="records-refresh">${icon('refresh')}刷新</button></div>
     </div>
     <div class="filter-bar">
@@ -1501,10 +1498,9 @@ async function renderLab() {
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>精度实验室</h1><p>只在有合法真值、符合任务协议时计算指标；无真值不展示准确率。</p></div>
+      <div><h1>精度实验室</h1></div>
       <div class="actions"><span class="tag tag-accent">exp17 实测报告</span></div>
     </div>
-    <div class="page-note" style="margin-bottom:12px">${icon('alert')}当前展示 exp17 实测报告（exp17-tf900 / RootSIFT / CUDA）；重新评测请用命令行，页面不再提交重跑任务。</div>
     <div id="lab-status">${data.status === 'completed' ? '' : `<div class="page-note">${icon('alert')}当前无评测记录；单图检索的分数不是准确率。</div>`}</div>
     ${body}
   </div>`;
@@ -1527,7 +1523,7 @@ async function renderDeliverables() {
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>成果中心</h1><p>导出内容直接读取定位档案，不另造数据；PDF 为真实记录排版。</p></div>
+      <div><h1>成果中心</h1></div>
       <div class="actions"><span class="tag">最近 ${history.total} 条档案</span></div>
     </div>
     <div class="stat-grid">
@@ -1602,7 +1598,7 @@ async function renderAccount() {
   view.innerHTML = `
   <div class="page page-narrow">
     <div class="section-title">
-      <div><h1>账号设置</h1><p>账号信息、登录状态与口令修改；所有写操作需要 CSRF 校验。</p></div>
+      <div><h1>账号设置</h1></div>
     </div>
     <div class="console-grid">
       <section class="panel">
@@ -1685,7 +1681,7 @@ async function renderConsole() {  const view = $('#view');
   view.innerHTML = `
   <div class="page">
     <div class="section-title">
-      <div><h1>运行控制台</h1><p>服务、Worker、账号权限与操作日志；仅管理员可查看。</p></div>
+      <div><h1>运行控制台</h1></div>
       <div class="actions"><span class="tag">${app.public_mode ? '公网请求' : '本地请求'}</span></div>
     </div>
     <div class="console-grid">
@@ -1711,7 +1707,6 @@ async function renderConsole() {  const view = $('#view');
             <dt>图库导入</dt><dd>单次 ${system.limits.max_gallery_images} 张 / ZIP ${system.limits.max_gallery_zip_mb} MB</dd>
             <dt>引擎超时</dt><dd>${system.limits.engine_timeout_seconds} 秒</dd>
           </dl>
-          <div class="page-note" style="margin-top:12px">${icon('alert')}${esc(system.storage.note)}</div>
         </div>
       </section>
       <section class="panel">
@@ -1860,9 +1855,7 @@ function switchAuthMode(mode) {
     tab.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   const hint = $('#login-hint');
-  if (hint) hint.textContent = register
-    ? '自助注册 · 默认操作员权限 · 注册后自动登录'
-    : '受控访问 · 操作留痕 · 请使用已分配账号登录';
+  if (hint) hint.textContent = '';
   const errorBox = register ? $('#register-error') : $('#login-error');
   if (errorBox) errorBox.textContent = '';
   const input = register ? $('#register-username') : $('#login-username');

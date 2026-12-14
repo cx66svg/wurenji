@@ -180,7 +180,7 @@ def bootstrap_admin():
             (username, "平台管理员", hash_password(password), "admin", db.now()))
     path = config.CONFIG_DIR / "initial_admin_password.txt"
     path.write_text(
-        "启元·无人机航拍图搜图平台 V1.0 初始管理员口令\n"
+        "岫序·无人机航拍图搜图平台 V1.0 初始管理员口令\n"
         f"用户名: {username}\n口令: {password}\n"
         "首次登录后请在系统设置中修改密码。\n", encoding="utf-8")
     try:
