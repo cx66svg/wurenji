@@ -60,7 +60,6 @@ ENGINE_RUN_PY = Path(os.environ.get(
     "QIYUAN_ENGINE_RUN_PY", str(REPO_ROOT / "run.py"))).resolve()
 # A gallery version is only usable when its manifest says ready.
 DEFAULT_GALLERY_ID = os.environ.get("QIYUAN_GALLERY", "gv-001")
-PUBLIC_MODE = os.environ.get("QIYUAN_PUBLIC_MODE", "0") == "1"
 ALLOW_REGISTRATION = os.environ.get("QIYUAN_ALLOW_REGISTRATION", "1") == "1"
 
 

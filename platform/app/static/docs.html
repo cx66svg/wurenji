@@ -41,7 +41,7 @@
 </div></header>
 <main class="wrap">
   <h1>接口文档</h1>
-  <p class="lede">公开只读接口与受控工作站接口。受控接口需要登录 Cookie 与 CSRF 双提交；公网仅开放公开演示图库。</p>
+  <p class="lede">公开只读接口与受控工作站接口。受控接口需要登录 Cookie 与 CSRF 双提交。</p>
   <div class="notice">本页仅说明平台接口，不展示密钥、口令、私有影像路径或内部评测真值。机器可读定义见 <a href="/openapi.json">/openapi.json</a>。</div>
 
   <section class="group"><h2>页面与健康</h2><table>
@@ -57,18 +57,18 @@
     <tr><th>方法</th><th>路径</th><th>说明</th></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/auth/register</code></td><td>自助注册；默认操作员；注册即登录</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/auth/login</code></td><td>登录；设置 HttpOnly 会话与 CSRF Cookie</td></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/auth/me</code></td><td>当前账号、CSRF、公网模式</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/auth/me</code></td><td>当前账号与 CSRF</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/auth/logout</code></td><td>退出并删除 Cookie</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/auth/change-password</code></td><td>修改本人口令；需 CSRF</td></tr>
   </table></section>
 
   <section class="group"><h2>图库与影像</h2><table>
     <tr><th>方法</th><th>路径</th><th>说明</th></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/gallery/versions</code></td><td>可用图库版本（公网仅 public）</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/gallery/versions</code></td><td>可用图库版本</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/gallery</code></td><td>分页影像与缩略图</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/thumbs/{gallery}/{image_id}</code></td><td>缩略图（需登录；公有图库另有可缓存路径）</td></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/images/{gallery}/{image_id}</code></td><td>原图（需登录；公网私有图库 403）</td></tr>
-    <tr><td><span class="method">POST</span></td><td><code>/api/gallery/import</code></td><td>管理员 ZIP 导入图库；公网禁用</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/images/{gallery}/{image_id}</code></td><td>原图（需登录）</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/gallery/import</code></td><td>管理员 ZIP 导入图库</td></tr>
   </table></section>
 
   <section class="group"><h2>检索与任务</h2><table>
@@ -97,17 +97,17 @@
     <tr><td><span class="method">GET</span></td><td><code>/api/dashboard</code></td><td>总览统计、图库、最近档案、Worker 状态</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/stats</code></td><td>成果中心统计</td></tr>
     <tr><td><span class="method">GET</span></td><td><code>/api/accuracy</code></td><td>精度实验室最近一次真实评测报告</td></tr>
-    <tr><td><span class="method">POST</span></td><td><code>/api/accuracy/run</code></td><td>管理员发起 val 评测；公网 403</td></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/system</code></td><td>运行控制台系统信息；公网 403</td></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/logs</code></td><td>操作日志；管理员；公网 403</td></tr>
-    <tr><td><span class="method">GET</span></td><td><code>/api/users</code></td><td>账号列表；管理员；公网 403</td></tr>
-    <tr><td><span class="method">POST</span></td><td><code>/api/users</code></td><td>创建账号；管理员；公网 403</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/accuracy/run</code></td><td>管理员发起 val 评测</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/system</code></td><td>运行控制台系统信息</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/logs</code></td><td>操作日志；管理员</td></tr>
+    <tr><td><span class="method">GET</span></td><td><code>/api/users</code></td><td>账号列表；管理员</td></tr>
+    <tr><td><span class="method">POST</span></td><td><code>/api/users</code></td><td>创建账号；管理员</td></tr>
     <tr><td><span class="method">PUT</span></td><td><code>/api/users/{id}/toggle</code></td><td>启用/停用账号；不能停用自己</td></tr>
     <tr><td><span class="method">DELETE</span></td><td><code>/api/users/{id}</code></td><td>软删除账号；保留历史与审计；不能删除自己/最后管理员</td></tr>
     <tr><td><span class="method">POST</span></td><td><code>/api/users/{id}/reset-password</code></td><td>管理员重置口令</td></tr>
   </table></section>
 
-  <div class="notice">受控接口的写操作均需请求头 <code>X-CSRF-Token</code> 与 <code>qy_csrf</code> Cookie 双提交；登录/注册接口除外。错误码：401 未登录，403 权限/CSRF/公网限制，404 不存在，409 冲突，413 超限，422 参数非法，429 限流，501 导出环境不可用。</div>
+  <div class="notice">受控接口的写操作均需请求头 <code>X-CSRF-Token</code> 与 <code>qy_csrf</code> Cookie 双提交；登录/注册接口除外。错误码：401 未登录，403 权限/CSRF，404 不存在，409 冲突，413 超限，422 参数非法，429 限流，501 导出环境不可用。</div>
   <footer>图溯无人机航拍影像检索与区域定位平台 V1.0 · 接口版本 1.0</footer>
 </main>
 </body>

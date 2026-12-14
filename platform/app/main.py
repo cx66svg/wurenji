@@ -70,13 +70,13 @@ def user_payload(user):
 
 
 def cookie_secure(request):
-    return (config.COOKIE_SECURE or is_public(request)
+    return (config.COOKIE_SECURE or bool(request.headers.get("cf-connecting-ip"))
             or request.url.scheme == "https")
 
 
 def is_public(request: Request) -> bool:
-    """Requests arriving through the public tunnel only see public galleries."""
-    return config.PUBLIC_MODE or bool(request.headers.get("cf-connecting-ip"))
+    """Every address sees the same platform; there is no public/local split."""
+    return False
 
 
 PUBLIC_GALLERY_SQL = "gallery_id IN (SELECT gallery_id FROM gallery_versions WHERE visibility='public')"
@@ -1479,7 +1479,7 @@ def system_info(request: Request, user=Depends(security.current_user)):
     return {
         "app": {"name": config.APP_NAME, "version": config.APP_VERSION,
                 "host": config.HOST, "port": config.PORT,
-                "cookie_secure": config.COOKIE_SECURE,
+                "cookie_secure": cookie_secure(request),
                 "session_hours": config.SESSION_HOURS,
                 "public_mode": is_public(request)},
         "storage": {"data_root": str(config.DATA_ROOT),

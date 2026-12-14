@@ -195,14 +195,12 @@ function updateStatusbar() {
     chip.className = 'worker-chip ' + cls;
     chip.querySelector('span').textContent = `Worker ${text}`;
   }
-  const env = $('#env-tag');
-  if (env) env.textContent = state.publicMode ? '公网模式' : '本地模式';
   const now = new Date();
   const time = now.toLocaleString('zh-CN', { hour12: false });
   const left = $('#status-left');
   const right = $('#status-right');
   if (left) left.textContent = `${APP_NAME} V1.0 · ${ROUTE_LABEL[state.route] || '工作站'}`;
-  if (right) right.textContent = `${state.publicMode ? 'PUBLIC' : 'LOCAL'} · Worker ${text} · ${time}`;
+  if (right) right.textContent = `Worker ${text} · ${time}`;
 }
 
 function clearTimers() {
@@ -270,7 +268,7 @@ async function renderDashboard() {
       <td class="mono">${esc(g.gallery_id)}</td>
       <td class="mono">v${esc(g.version)}</td>
       <td class="num">${g.image_count}</td>
-      <td>${g.visibility === 'public' ? '<span class="tag tag-accent">公网</span>' : '<span class="tag">本地</span>'}</td>
+      <td>${g.visibility === 'public' ? '<span class="tag tag-accent">演示</span>' : '<span class="tag">工作</span>'}</td>
       <td class="num">${fmtTime(g.created_at)}</td>
     </tr>`).join('') : '<tr class="empty-row"><td colspan="5">暂无图库</td></tr>';
   const recentRows = (data.recent || []).length ? data.recent.map((row) => `
@@ -332,7 +330,7 @@ async function renderDashboard() {
           <div class="panel-head"><h2>${icon('layers')}图库版本</h2><span class="tag">${galleries.length}</span></div>
           <div style="overflow:auto">
             <table class="data">
-              <thead><tr><th>图库</th><th>版本</th><th>影像</th><th>可见性</th><th>创建</th></tr></thead>
+              <thead><tr><th>图库</th><th>版本</th><th>影像</th><th>用途</th><th>创建</th></tr></thead>
               <tbody>${galleryRows}</tbody>
             </table>
           </div>
@@ -362,7 +360,7 @@ async function renderWorkstation() {
     state.gallery = preferred ? preferred.gallery_id : '';
   }
   const options = versions.map((item) =>
-    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 公网演示' : ''}</option>`).join('');
+    `<option value="${esc(item.gallery_id)}" ${item.gallery_id === state.gallery ? 'selected' : ''}>${esc(item.gallery_id)} · v${item.version} · ${item.image_count} 张${item.visibility === 'public' ? ' · 演示' : ''}</option>`).join('');
   view.innerHTML = `
   <div class="ws">
     <section class="ws-col ws-left">
@@ -909,10 +907,10 @@ function openGalleryImport() {
         <label class="field"><span>图库 ID（可留空自动生成）</span>
           <input id="import-gallery-id" placeholder="gv-import-20261207" pattern="[a-z][a-z0-9-]{2,39}">
         </label>
-        <label class="field"><span>可见性</span>
+        <label class="field"><span>用途</span>
           <select id="import-visibility">
             <option value="private">本地私有</option>
-            <option value="public">公网演示（合成/授权影像）</option>
+            <option value="public">演示图库（合成/授权影像）</option>
           </select>
         </label>
       </div>
@@ -967,7 +965,7 @@ async function loadGalleryPage(page) {
   const query = ($('#gallery-q') || {}).value || '';
   const data = await api(`/api/gallery?gallery_id=${encodeURIComponent(state.gallery)}&page=${page}&size=9&q=${encodeURIComponent(query)}`);
   if (state.route !== 'gallery') return;
-  $('#gallery-count').textContent = `${data.total} 张 · ${data.gallery.visibility === 'public' ? '公网演示' : '本地'}`;
+  $('#gallery-count').textContent = `${data.total} 张 · ${data.gallery.visibility === 'public' ? '演示图库' : '工作图库'}`;
   const cards = data.images.map((image, index) => `
     <button class="image-card" data-action="open-image" data-gallery="${esc(image.gallery_id || state.gallery)}" data-image="${image.image_id}">
       <div class="ic-thumb"><img data-src="${esc(image.thumb_url)}" loading="${index < 4 ? 'eager' : 'lazy'}" fetchpriority="${index < 4 ? 'high' : 'auto'}" decoding="async" alt="影像 ${image.image_id}"><span class="ic-id">#${image.image_id}</span></div>
@@ -1048,7 +1046,7 @@ async function openImageModal(galleryId, imageId) {
             <dt>文件名</dt><dd>${esc(image.file_name)}</dd>
             <dt>尺寸</dt><dd>${image.width} × ${image.height}</dd>
             <dt>SHA-256</dt><dd>${esc(image.sha256)}…</dd>
-            <dt>可见性</dt><dd>${data.gallery.visibility === 'public' ? '公网演示图库' : '本地图库'}</dd>
+            <dt>用途</dt><dd>${data.gallery.visibility === 'public' ? '演示图库' : '工作图库'}</dd>
           </dl>
           </div>
       </div>`);
@@ -1489,7 +1487,7 @@ async function renderLab() {
         <section class="panel"><div class="panel-head"><h2>${icon('alert')}解读边界</h2></div><div class="panel-body"><div class="lab-explain">
           <p>该结果只代表验证子集 77 图库 / 296 查询，不与全量比赛成绩或其他图库直接比较。</p>
           <p>定位成功的判定同时要求来源图号正确；错误来源图不凭坐标重叠算定位成功。</p>
-          <p>原始评测输出保存在私有报告目录，不通过公网接口暴露。</p>
+          <p>原始评测输出保存在私有报告目录。</p>
         </div></div></section>
       </div>`;
   } else {
@@ -1608,7 +1606,6 @@ async function renderAccount() {
             <dt>登录名</dt><dd>${esc(user.username || '—')}</dd>
             <dt>显示名</dt><dd>${esc(user.display_name || '—')}</dd>
             <dt>角色</dt><dd>${user.role === 'admin' ? '管理员' : '操作员'}</dd>
-            <dt>访问模式</dt><dd>${state.publicMode ? '公网演示' : '本地工作站'}</dd>
           </dl>
           ${user.role === 'admin' && !state.publicMode ? '<div style="margin-top:14px"><button class="btn" data-route="console">进入运行控制台</button></div>' : ''}
         </div>
@@ -1682,7 +1679,6 @@ async function renderConsole() {  const view = $('#view');
   <div class="page">
     <div class="section-title">
       <div><h1>运行控制台</h1></div>
-      <div class="actions"><span class="tag">${app.public_mode ? '公网请求' : '本地请求'}</span></div>
     </div>
     <div class="console-grid">
       <section class="panel">
@@ -1692,7 +1688,7 @@ async function renderConsole() {  const view = $('#view');
             <dt>应用</dt><dd>${esc(app.name)}</dd>
             <dt>版本</dt><dd>${esc(app.version)}</dd>
             <dt>源站</dt><dd>${esc(app.host)}:${app.port}</dd>
-            <dt>Cookie</dt><dd>${app.cookie_secure ? 'Secure' : '本地 HTTP（Secure 关闭）'}</dd>
+            <dt>Cookie</dt><dd>${app.cookie_secure ? 'Secure' : '未启用 Secure'}</dd>
             <dt>会话</dt><dd>${app.session_hours} 小时</dd>
             <dt>Worker</dt><dd>${esc(worker.state || 'unknown')} · ${esc(worker.detail || '')}</dd>
             <dt>Worker PID</dt><dd>${esc(worker.pid || '—')}</dd>
